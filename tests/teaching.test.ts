@@ -3,7 +3,7 @@ import { isTeacherCode, register, signIn } from "../lib/accounts";
 import { createGroup, getClass, joinClass, listClasses } from "../lib/classes";
 import type { Db } from "../lib/db";
 import { listConversations, openClassChat, openDirectChat, openGroupChat, readMessages, sendMessage } from "../lib/messages";
-import { allowBack, changeCode, createClass, getTaught, listTaught, removeStudent } from "../lib/teaching";
+import { allowBack, changeCode, createClass, deleteChat, getTaught, listTaught, removeStudent } from "../lib/teaching";
 import { testDb } from "./helpers";
 
 let db: Db;
@@ -107,4 +107,35 @@ test("group chats stay private to the group", async () => {
   await joinClass(db, ana, code);
   const chat = await openGroupChat(db, ana, await createGroup(db, ana, classId, "Fake Group"));
   await expect(readMessages(db, teacher, chat)).rejects.toThrow("not a member");
+});
+
+test("deleting a chat erases only that chat's messages, and keeps the group", async () => {
+  await joinClass(db, ana, code);
+  const group = await createGroup(db, ana, classId, "Fake Group");
+  const [classChat, groupChat] = [await openClassChat(db, ana, classId), await openGroupChat(db, ana, group)];
+  await sendMessage(db, ana, classChat, "to the class");
+  await sendMessage(db, ana, groupChat, "to the group");
+  expect(await getTaught(db, teacher, classId)).toMatchObject({ messages: 1, groups: [{ id: group, members: 1, messages: 1 }] });
+
+  await deleteChat(db, teacher, classId, group);
+  expect(await readMessages(db, ana, groupChat)).toEqual([]);
+  expect(await readMessages(db, ana, classChat)).toHaveLength(1);
+  await deleteChat(db, teacher, classId);
+  expect(await readMessages(db, ana, classChat)).toEqual([]);
+
+  await sendMessage(db, ana, groupChat, "still works");
+  expect(await getTaught(db, teacher, classId)).toMatchObject({ groups: [{ id: group, members: 1, messages: 1 }] });
+});
+
+test("nobody can delete chats outside their own class", async () => {
+  await joinClass(db, ana, code);
+  const group = await createGroup(db, ana, classId, "Fake Group");
+  const chat = await openGroupChat(db, ana, group);
+  await sendMessage(db, ana, chat, "keep me");
+  const rivalClass = await createClass(db, rival, "Fake Chemistry", "");
+  for (const other of [ana, rival]) await expect(deleteChat(db, other, classId, group)).rejects.toThrow("don't teach");
+  // Owning some class doesn't reach another class's group.
+  await expect(deleteChat(db, rival, rivalClass, group)).rejects.toThrow("isn't in this class");
+  await expect(deleteChat(db, teacher, classId, 0)).rejects.toThrow("isn't in this class");
+  expect(await readMessages(db, ana, chat)).toHaveLength(1);
 });

@@ -7,6 +7,8 @@ import { getTaught, listTaught } from "@/lib/teaching";
 import { ButtonForm, FieldForm } from "./forms";
 import { IdCard, Shell } from "./shell";
 
+const count = (n: number, thing: string) => `${n} ${thing}${n === 1 ? "" : "s"}`;
+
 export async function TeacherDashboard({ me }: { me: Student }) {
   const classes = await listTaught(await getDb(), me.id);
   return (
@@ -23,7 +25,7 @@ export async function TeacherDashboard({ me }: { me: Student }) {
                   <h2><Link href={`/classes/${c.id}`}>{c.name}</Link></h2>
                   <p>{c.schedule}</p>
                   <p className="card-foot">
-                    Code <strong>{c.code}</strong> · {c.students} {c.students === 1 ? "student" : "students"}
+                    Code <strong>{c.code}</strong> · {count(c.students, "student")}
                   </p>
                 </li>
               ))}
@@ -77,6 +79,28 @@ export async function TeacherClass({ me, id }: { me: Student; id: number }) {
               </li>
             ))}
           </ul>
+          {cls.groups.length > 0 && (
+            <>
+              <h2>Groups</h2>
+              <ul className="rows">
+                {cls.groups.map((g) => (
+                  <li key={g.id} aria-label={g.name}>
+                    <div>
+                      <h3>{g.name}</h3>
+                      <p className="note">{count(g.members, "member")} · {count(g.messages, "message")}</p>
+                    </div>
+                    {g.messages > 0 && (
+                      <ButtonForm action={manageClassAction} className="button quiet danger"
+                        hidden={{ change: "delete-group-chat", class_id: cls.id, group_id: g.id }}
+                        confirm={`Delete all ${count(g.messages, "message")} in the ${g.name} chat, for everyone? This can't be undone. The group stays.`}>
+                        Delete chat
+                      </ButtonForm>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
           {cls.removed.length > 0 && (
             <>
               <h2>Removed</h2>
@@ -105,6 +129,17 @@ export async function TeacherClass({ me, id }: { me: Student; id: number }) {
               confirm="Change the class code? The old one stops working. Students already in the class stay.">
               Change code
             </ButtonForm>
+          </div>
+          <div className="panel codebox">
+            <h2>Class chat</h2>
+            <p className="note">{count(cls.messages, "message")}</p>
+            {cls.messages > 0 && (
+              <ButtonForm action={manageClassAction} className="button quiet danger"
+                hidden={{ change: "delete-class-chat", class_id: cls.id }}
+                confirm={`Delete all ${count(cls.messages, "message")} in the class chat, for everyone? This can't be undone.`}>
+                Delete class chat
+              </ButtonForm>
+            )}
           </div>
         </aside>
       </div>

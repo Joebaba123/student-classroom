@@ -8,7 +8,8 @@ import { getDb } from "@/lib/db";
 import { UserError } from "@/lib/errors";
 import { openClassChat, openDirectChat, openGroupChat } from "@/lib/messages";
 import { toId } from "@/lib/params";
-import { allowBack, changeCode, createClass, removeStudent } from "@/lib/teaching";
+import { roleFromPath } from "@/lib/roles";
+import { allowBack, changeCode, createClass, deleteChat, removeStudent } from "@/lib/teaching";
 import { currentStudent, requireStudent, startSession, stopSession } from "@/lib/session";
 
 export interface FormState {
@@ -56,10 +57,11 @@ export async function signInAction(_: FormState, form: FormData): Promise<FormSt
   redirect("/dashboard");
 }
 
-export async function signOutAction(): Promise<void> {
+/** Returns to the entrance named in the form, or else to the person's own. */
+export async function signOutAction(form: FormData): Promise<void> {
   const me = await currentStudent();
   await stopSession();
-  redirect(me?.role === "teacher" ? "/teacher" : "/student");
+  redirect(`/${roleFromPath(text(form, "to")) ?? me?.role ?? "student"}`);
 }
 
 export async function joinClassAction(_: FormState, form: FormData): Promise<FormState> {
@@ -123,6 +125,8 @@ export async function manageClassAction(_: FormState, form: FormData): Promise<F
     switch (text(form, "change")) {
       case "remove": return removeStudent(db, me.id, classId, studentId);
       case "allow": return allowBack(db, me.id, classId, studentId);
+      case "delete-class-chat": return deleteChat(db, me.id, classId);
+      case "delete-group-chat": return deleteChat(db, me.id, classId, toId(form.get("group_id")));
       case "new-code": return changeCode(db, me.id, classId);
       default: throw new UserError("That isn't something you can change.");
     }

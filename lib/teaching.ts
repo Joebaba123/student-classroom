@@ -16,6 +16,13 @@ export interface RosterEntry {
   group_name: string | null;
 }
 
+export interface TaughtGroup {
+  id: number;
+  name: string;
+  members: number;
+  messages: number;
+}
+
 const newClassCode = () => `${randomCode(3)}-${randomCode(3)}`;
 const tidy = (s: string) => s.trim().replace(/\s+/g, " ");
 
@@ -52,7 +59,11 @@ export async function getTaught(db: Db, teacherId: number, classId: number) {
     [classId, teacherId],
   );
   if (!info) return undefined;
-  const [roster, removed] = await Promise.all([
+  const [chat] = await db.query<{ messages: number }>(
+    "select count(*)::int as messages from messages m join conversations v on v.id = m.conversation_id where v.class_id = $1",
+    [classId],
+  );
+  const [roster, removed, groups] = await Promise.all([
     db.query<RosterEntry>(
       `select s.id, s.name, s.student_no, g.name as group_name
        from enrollments e join students s on s.id = e.student_id
@@ -66,8 +77,16 @@ export async function getTaught(db: Db, teacherId: number, classId: number) {
        where r.class_id = $1 order by s.name, s.id`,
       [classId],
     ),
+    // Teachers see how big a group's chat is, but not what it says.
+    db.query<TaughtGroup>(
+      `select g.id, g.name, (select count(*)::int from group_members where group_id = g.id) as members,
+         (select count(*)::int from messages m join conversations v on v.id = m.conversation_id
+          where v.group_id = g.id) as messages
+       from groups g where g.class_id = $1 order by g.name`,
+      [classId],
+    ),
   ]);
-  return { ...info, roster, removed };
+  return { ...info, roster, removed, groups, messages: chat.messages };
 }
 
 /** Also locks the class, so that a removal and a join can't cross. */
@@ -103,4 +122,18 @@ export async function changeCode(db: Db, teacherId: number, classId: number): Pr
     classId, teacherId, newClassCode(),
   ]);
   if (!changed.length) throw new UserError("You don't teach that class.");
+}
+
+/** Permanently deletes the messages in the class chat, or in one group's chat. The group itself stays. */
+export async function deleteChat(db: Db, teacherId: number, classId: number, groupId?: number): Promise<void> {
+  await db.tx(async (q) => {
+    await requireOwner(q, teacherId, classId);
+    if (groupId === undefined) {
+      await q.query("delete from messages where conversation_id in (select id from conversations where class_id = $1)", [classId]);
+      return;
+    }
+    const group = await q.query("select 1 from groups where id = $1 and class_id = $2", [groupId, classId]);
+    if (!group.length) throw new UserError("That group isn't in this class.");
+    await q.query("delete from messages where conversation_id in (select id from conversations where group_id = $1)", [groupId]);
+  });
 }

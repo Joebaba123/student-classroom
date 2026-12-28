@@ -63,3 +63,44 @@ test("the student and teacher links stay separate", async ({ page }) => {
   await page.goto("/principal");
   await expect(page.getByText("We can't find that page")).toBeVisible();
 });
+
+test("a teacher deletes a group chat; opening the other side's link explains itself", async ({ page, browser }) => {
+  page.on("dialog", (d) => d.accept());
+  await page.goto("/teacher/signup");
+  await page.getByLabel("Made-up name").fill("Mr. Moss Placeholder");
+  await page.getByLabel("School teacher code").fill("LOCAL-TEACHER");
+  await page.getByLabel("Password").fill("made-up-pass");
+  await page.getByRole("button", { name: "Get my ID" }).click();
+  await page.getByRole("link", { name: "Go to my dashboard" }).click();
+  await page.getByLabel("New class name").fill("Fake Geology");
+  await page.getByRole("button", { name: "Create class" }).click();
+  const code = await page.getByTestId("class-code").innerText();
+
+  const student = await (await browser.newContext()).newPage();
+  await student.goto("/student/signup");
+  await student.getByLabel("Made-up name").fill("Pebble Testerly");
+  await student.getByLabel("Password").fill("made-up-pass");
+  await student.getByRole("button", { name: "Get my ID" }).click();
+  await student.getByRole("link", { name: "Go to my dashboard" }).click();
+  await student.getByLabel("Class code").fill(code);
+  await student.getByRole("button", { name: "Join class" }).click();
+  await student.getByLabel("New group name").fill("Team Bato");
+  await student.getByRole("button", { name: "Create group" }).click();
+  await student.getByRole("button", { name: "Group chat" }).click();
+  await student.getByLabel("Message", { exact: true }).fill("Old message");
+  await student.getByRole("button", { name: "Send" }).click();
+  await expect(student.locator(".mine")).toBeVisible();
+
+  await page.reload();
+  const group = page.getByRole("listitem", { name: "Team Bato" });
+  await expect(group).toContainText("1 member · 1 message");
+  await group.getByRole("button", { name: "Delete chat" }).click();
+  await expect(group).toContainText("1 member · 0 messages");
+  await student.reload();
+  await expect(student.getByText("No messages yet")).toBeVisible();
+
+  await student.goto("/teacher");
+  await expect(student.getByText("You're signed in as a student")).toBeVisible();
+  await student.getByRole("button", { name: "Sign out and continue" }).click();
+  await expect(student.getByRole("link", { name: "Get a teacher ID" })).toBeVisible();
+});
