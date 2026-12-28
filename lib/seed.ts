@@ -19,9 +19,10 @@ const CHAT = [
   { from: 1, body: "Not yet. Team Agila still has space if you need a group." },
 ];
 
-/** Adds the made-up classes and classmates. Safe to run more than once. */
+/** Adds the made-up classes and classmates to an empty site. Later runs do nothing, so deleted ones stay deleted. */
 export async function seed(db: Db): Promise<void> {
   await db.tx(async (q) => {
+    if ((await q.query("select 1 from students limit 1")).length) return;
     // Seeded students have no usable password, so nobody can sign in as them.
     for (const s of STUDENTS)
       await q.query(

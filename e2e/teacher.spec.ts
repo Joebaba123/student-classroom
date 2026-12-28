@@ -48,13 +48,13 @@ test("the student and teacher links stay separate", async ({ page }) => {
   await expect(page).toHaveURL(/\/student$/);
   for (const path of ["/student", "/student/signup", "/student/signin"]) {
     await page.goto(path);
-    await expect(page.locator('a[href^="/teacher"]')).toHaveCount(0);
+    await expect(page.locator('a[href^="/teacher"], a[href^="/principal"]')).toHaveCount(0);
   }
   await page.getByLabel("Student ID").fill("TC-AAAA22");
   await page.getByLabel("Password").fill("made-up-pass");
   await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page.getByText("That's a teacher ID")).toBeVisible();
-  await page.goto("/principal");
+  await expect(page.getByText("That isn't a student ID")).toBeVisible();
+  await page.goto("/janitor");
   await expect(page.getByText("We can't find that page")).toBeVisible();
 });
 

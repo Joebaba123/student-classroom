@@ -11,7 +11,7 @@ try {
   const applied = await migrate(db);
   console.log(applied.length ? `Applied: ${applied.join(", ")}` : "No new migrations.");
   await seed(db);
-  console.log("Made-up classes are in place.");
+  console.log("Checked the made-up classes.");
 } finally {
   await db.close();
 }

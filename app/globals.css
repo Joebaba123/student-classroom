@@ -115,3 +115,6 @@ input::placeholder, textarea::placeholder { color: #6a7a78; }
 .button.quiet.danger:hover { background: #a92a1f12; }
 
 select { font: inherit; color: inherit; max-width: 11em; padding: 8px 10px; border: 1px solid #83928f; border-radius: 8px; background: #fff; }
+
+summary { cursor: pointer; color: var(--board); font-weight: 600; }
+.jump { display: flex; flex-wrap: wrap; gap: 8px 18px; }
