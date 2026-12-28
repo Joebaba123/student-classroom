@@ -2,16 +2,18 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { isPrincipalCode, register, signIn, type Role } from "@/lib/accounts";
+import { normalizeStudentNo, signIn, type Role } from "@/lib/accounts";
 import { createGroup, joinClass, joinGroup, leaveGroup } from "@/lib/classes";
-import { getDb } from "@/lib/db";
+import { getDb, type Db } from "@/lib/db";
 import { UserError } from "@/lib/errors";
 import { openClassChat, openDirectChat, openGroupChat } from "@/lib/messages";
 import { toId } from "@/lib/params";
-import { roleFromPath } from "@/lib/roles";
+import { entrancePath, schoolRole } from "@/lib/roles";
+import { addSchool, cancelInvite, createInvite, deleteSchool, findSchool, renameSchool, signUp, WrongCode } from "@/lib/schools";
 import { deleteAccount, deleteClass } from "@/lib/supervising";
 import { allowBack, changeCode, createClass, createClassGroup, deleteClassChat, deleteGroup, removeStudent, setGroup } from "@/lib/teaching";
 import { currentStudent, requireStudent, startSession, stopSession } from "@/lib/session";
+import { markFixed, record, recordWrongPassword } from "@/lib/watching";
 
 export interface FormState {
   error?: string;
@@ -35,26 +37,46 @@ async function attempt<T>(value: string, fn: () => Promise<T>): Promise<{ ok: T 
   }
 }
 
-const roleIn = (form: FormData): Role => roleFromPath(text(form, "role")) ?? "student";
+/** Which entrance a form was on. */
+async function entranceOf(db: Db, form: FormData) {
+  const who = text(form, "role");
+  const role: Role = who === "admin" ? who : (schoolRole(who) ?? "student");
+  const school = role === "admin" ? undefined : await findSchool(db, text(form, "school"));
+  return { role, school };
+}
 
 export async function signUpAction(_: FormState, form: FormData): Promise<FormState> {
   const name = text(form, "name");
-  const role = roleIn(form);
+  const code = text(form, "code");
+  const db = await getDb();
+  const { role, school } = await entranceOf(db, form);
   const r = await attempt(name, async () => {
-    if (role === "principal" && !isPrincipalCode(text(form, "principal_code")))
-      throw new UserError("That isn't the principal code.");
-    return register(await getDb(), name, text(form, "password"), role);
+    try {
+      return await signUp(db, role, school, name, text(form, "password"), code);
+    } catch (e) {
+      if (e instanceof WrongCode)
+        await record(db, { name: "Someone", school_id: school?.id ?? null }, `typed a wrong ${role} code`, { kind: "wrong-code" });
+      throw e;
+    }
   });
-  if ("state" in r) return r.state;
-  await startSession(r.ok.id);
+  if ("state" in r) return { ...r.state, extra: code };
+  await startSession(r.ok.id, school?.slug);
+  await record(db, r.ok, `got a new ${role} ID`);
   redirect("/welcome");
 }
 
 export async function signInAction(_: FormState, form: FormData): Promise<FormState> {
   const no = text(form, "student_no");
-  const r = await attempt(no, async () => signIn(await getDb(), no, text(form, "password"), roleIn(form)));
-  if ("state" in r) return r.state;
-  await startSession(r.ok.id);
+  const db = await getDb();
+  const { role, school } = await entranceOf(db, form);
+  if (role !== "admin" && !school) return { error: "Choose your school first.", value: no };
+  const r = await attempt(no, async () => signIn(db, no, text(form, "password"), role, school?.id ?? null));
+  if ("state" in r) {
+    if (r.state.error?.includes("don't match")) await recordWrongPassword(db, normalizeStudentNo(no, role));
+    return r.state;
+  }
+  await startSession(r.ok.id, school?.slug);
+  await record(db, r.ok, "signed in");
   redirect("/dashboard");
 }
 
@@ -62,7 +84,11 @@ export async function signInAction(_: FormState, form: FormData): Promise<FormSt
 export async function signOutAction(form: FormData): Promise<void> {
   const me = await currentStudent();
   await stopSession();
-  redirect(`/${roleFromPath(text(form, "to")) ?? me?.role ?? "student"}`);
+  if (me) await record(await getDb(), me, "signed out");
+  const to = text(form, "role");
+  if (to === "admin") redirect("/admin");
+  const role = schoolRole(to);
+  redirect(role ? entrancePath(role, text(form, "school")) : me ? entrancePath(me.role, me.school_slug) : "/");
 }
 
 export async function joinClassAction(_: FormState, form: FormData): Promise<FormState> {
@@ -70,6 +96,7 @@ export async function joinClassAction(_: FormState, form: FormData): Promise<For
   const code = text(form, "code");
   const r = await attempt(code, async () => joinClass(await getDb(), me.id, code));
   if ("state" in r) return r.state;
+  await record(await getDb(), me, `joined the class ${r.ok.name}`);
   redirect(`/classes/${r.ok.id}`);
 }
 
@@ -79,6 +106,7 @@ export async function createGroupAction(_: FormState, form: FormData): Promise<F
   const classId = toId(form.get("class_id"));
   const r = await attempt(name, async () => createGroup(await getDb(), me.id, classId, name));
   if ("state" in r) return r.state;
+  await record(await getDb(), me, "created a group");
   revalidatePath(`/classes/${classId}`);
   return {};
 }
@@ -86,6 +114,7 @@ export async function createGroupAction(_: FormState, form: FormData): Promise<F
 export async function joinGroupAction(_: FormState, form: FormData): Promise<FormState> {
   const me = await requireStudent();
   const r = await attempt("", async () => joinGroup(await getDb(), me.id, toId(form.get("group_id"))));
+  if ("ok" in r) await record(await getDb(), me, "joined a group");
   revalidatePath("/classes/[id]", "page");
   return "state" in r ? r.state : {};
 }
@@ -93,6 +122,7 @@ export async function joinGroupAction(_: FormState, form: FormData): Promise<For
 export async function leaveGroupAction(_: FormState, form: FormData): Promise<FormState> {
   const me = await requireStudent();
   await leaveGroup(await getDb(), me.id, toId(form.get("group_id")));
+  await record(await getDb(), me, "left a group");
   revalidatePath("/classes/[id]", "page");
   return {};
 }
@@ -113,6 +143,7 @@ export async function createClassAction(_: FormState, form: FormData): Promise<F
   const schedule = text(form, "schedule");
   const r = await attempt(name, async () => createClass(await getDb(), me.id, name, schedule));
   if ("state" in r) return { ...r.state, extra: schedule };
+  await record(await getDb(), me, `created the class ${name.trim()}`);
   redirect(`/classes/${r.ok}`);
 }
 
@@ -123,9 +154,19 @@ export async function createClassGroupAction(_: FormState, form: FormData): Prom
   const size = text(form, "size");
   const r = await attempt(name, async () => createClassGroup(await getDb(), me.id, classId, name, Number(size || 5)));
   if ("state" in r) return { ...r.state, extra: size };
+  await record(await getDb(), me, "created a group");
   revalidatePath(`/classes/${classId}`);
   return {};
 }
+
+const CLASS_CHANGES: Record<string, string> = {
+  remove: "removed a student from a class",
+  allow: "let a student rejoin a class",
+  "delete-class-chat": "deleted a class chat",
+  "delete-group": "deleted a group",
+  "set-group": "changed a student's group",
+  "new-code": "changed a class code",
+};
 
 /** The teacher's one-button changes to a class. lib/teaching.ts checks that they own it. */
 export async function manageClassAction(_: FormState, form: FormData): Promise<FormState> {
@@ -144,22 +185,34 @@ export async function manageClassAction(_: FormState, form: FormData): Promise<F
       default: throw new UserError("That isn't something you can change.");
     }
   });
+  if ("ok" in r) await record(await getDb(), me, CLASS_CHANGES[text(form, "change")]);
   revalidatePath(`/classes/${classId}`);
   return "state" in r ? r.state : {};
 }
 
-/** The principal's deletions. lib/supervising.ts checks that they are the principal. */
+/** What principals and the super admin change. lib/ checks which of them may do each. */
 export async function superviseAction(_: FormState, form: FormData): Promise<FormState> {
   const me = await requireStudent();
   const id = toId(form.get("id"));
-  const r = await attempt("", async () => {
+  const typed = text(form, "typed");
+  const r = await attempt(typed, async () => {
     const db = await getDb();
     switch (text(form, "change")) {
-      case "delete-account": return deleteAccount(db, me.id, id);
-      case "delete-class": return deleteClass(db, me.id, id);
+      case "delete-account": return `deleted the account ${await deleteAccount(db, me.id, id)}`;
+      case "delete-class": return `deleted the class ${await deleteClass(db, me.id, id)}`;
+      case "teacher-code": await createInvite(db, me.id, id, "teacher", typed); return "made a teacher code";
+      case "principal-code": await createInvite(db, me.id, id, "principal", typed); return "made a principal code";
+      case "cancel-code": await cancelInvite(db, me.id, id); return "cancelled a code";
+      case "add-school": return `added the school ${(await addSchool(db, me.id, typed)).name}`;
+      case "rename-school": await renameSchool(db, me.id, id, typed); return "renamed a school";
+      case "delete-school": return `deleted the school ${await deleteSchool(db, me.id, id, typed)}`;
+      case "fixed": await markFixed(db, me.id, id); return "marked a problem as fixed";
       default: throw new UserError("That isn't something you can change.");
     }
   });
+  if ("ok" in r) await record(await getDb(), me, r.ok);
   revalidatePath("/dashboard");
-  return "state" in r ? r.state : {};
+  if ("state" in r) return r.state;
+  if (text(form, "change") === "delete-school") redirect("/dashboard");
+  return {};
 }

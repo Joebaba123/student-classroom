@@ -3,6 +3,7 @@ import { UserError } from "@/lib/errors";
 import { readMessages, sendMessage } from "@/lib/messages";
 import { toId } from "@/lib/params";
 import { currentStudent } from "@/lib/session";
+import { record } from "@/lib/watching";
 
 type Context = { params: Promise<{ id: string }> };
 
@@ -17,6 +18,7 @@ async function handle(req: Request, { params }: Context, send: boolean) {
       const data: unknown = await req.json().catch(() => null);
       const body = data && typeof data === "object" && "body" in data ? data.body : "";
       await sendMessage(db, me.id, id, typeof body === "string" ? body : "");
+      await record(db, me, "is sending messages", { quietMinutes: 5 });
     }
     return Response.json({ messages: await readMessages(db, me.id, id, after) });
   } catch (e) {

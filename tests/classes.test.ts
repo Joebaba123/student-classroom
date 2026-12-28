@@ -1,9 +1,8 @@
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
-import { register } from "../lib/accounts";
 import { createGroup, getClass, joinClass, joinGroup, leaveGroup, listClasses } from "../lib/classes";
 import { migrate, type Db } from "../lib/db";
 import { seed } from "../lib/seed";
-import { testDb } from "./helpers";
+import { register, testDb } from "./helpers";
 
 let db: Db;
 let me: number;
@@ -21,8 +20,8 @@ test("a class code adds the class to the dashboard", async () => {
 });
 
 test("wrong and repeated codes explain themselves", async () => {
-  await expect(joinClass(db, me, "NOPE-123")).rejects.toThrow("No class uses that code");
-  await expect(joinClass(db, me, "")).rejects.toThrow("No class uses that code");
+  await expect(joinClass(db, me, "NOPE-123")).rejects.toThrow("No class at your school uses that code");
+  await expect(joinClass(db, me, "")).rejects.toThrow("No class at your school uses that code");
   await joinClass(db, me, "SCI-4QX");
   await expect(joinClass(db, me, "SCI-4QX")).rejects.toThrow("already in Earth Science");
 });

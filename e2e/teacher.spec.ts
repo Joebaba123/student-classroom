@@ -1,11 +1,9 @@
 import { expect, test } from "@playwright/test";
+import { getId, getTeacher, newPage, SAMPLE } from "./people";
 
 test("a teacher shares a code, sees the student, messages them, and removes them", async ({ page, browser }) => {
   page.on("dialog", (d) => d.accept());
-  await page.goto("/teacher/signup");
-  await page.getByLabel("Made-up name").fill("Ms. Fern Sampleton");
-  await page.getByLabel("Password").fill("made-up-pass");
-  await page.getByRole("button", { name: "Get my ID" }).click();
+  await getTeacher(page, browser, "Ms. Fern Sampleton");
   await expect(page.getByTestId("student-no")).toHaveText(/^TC-\w{6}$/);
   await page.getByRole("link", { name: "Go to my dashboard" }).click();
   await page.getByLabel("New class name").fill("Fake Botany");
@@ -13,11 +11,8 @@ test("a teacher shares a code, sees the student, messages them, and removes them
   await expect(page.getByText("Nobody has joined yet")).toBeVisible();
   const code = await page.getByTestId("class-code").innerText();
 
-  const student = await (await browser.newContext()).newPage();
-  await student.goto("/student/signup");
-  await student.getByLabel("Made-up name").fill("Clover Mocksworth");
-  await student.getByLabel("Password").fill("made-up-pass");
-  await student.getByRole("button", { name: "Get my ID" }).click();
+  const student = await newPage(browser);
+  await getId(student, `${SAMPLE}/student`, "Clover Mocksworth");
   await student.getByRole("link", { name: "Go to my dashboard" }).click();
   await student.getByLabel("Class code").fill(code);
   await student.getByRole("button", { name: "Join class" }).click();
@@ -43,37 +38,42 @@ test("a teacher shares a code, sees the student, messages them, and removes them
   await expect(student.getByText("Your teacher removed you")).toBeVisible();
 });
 
-test("the student and teacher links stay separate", async ({ page }) => {
-  await page.goto("/");
-  await expect(page).toHaveURL(/\/student$/);
-  for (const path of ["/student", "/student/signup", "/student/signin"]) {
-    await page.goto(path);
-    await expect(page.locator('a[href^="/teacher"], a[href^="/principal"]')).toHaveCount(0);
+test("choosing teacher doesn't get a student in, and old links lead to the schools", async ({ page }) => {
+  for (const old of ["/student", "/teacher/signup", "/principal"]) {
+    await page.goto(old);
+    await expect(page.getByRole("heading", { name: "Find your school" })).toBeVisible();
   }
+  await page.goto(SAMPLE);
+  await page.getByRole("link", { name: "I'm a teacher" }).click();
+  await page.getByRole("link", { name: "Get a teacher ID" }).click();
+  await page.getByLabel("Made-up name").fill("Sneaky Fictional");
+  await page.getByLabel("Password").fill("made-up-pass");
+  await page.getByRole("button", { name: "Get my ID" }).click();
+  await expect(page).toHaveURL(/teacher\/signup/); // The code is required.
+  await page.getByLabel("Teacher code").fill("AAAA-BBBB");
+  await page.getByRole("button", { name: "Get my ID" }).click();
+  await expect(page.getByText("That code doesn't work")).toBeVisible();
+  await page.goto(`${SAMPLE}/student/signin`);
   await page.getByLabel("Student ID").fill("TC-AAAA22");
   await page.getByLabel("Password").fill("made-up-pass");
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page.getByText("That isn't a student ID")).toBeVisible();
-  await page.goto("/janitor");
-  await expect(page.getByText("We can't find that page")).toBeVisible();
+  for (const missing of [`${SAMPLE}/janitor`, `${SAMPLE}/admin`, "/s/no-such-school", "/s/no-such-school/student"]) {
+    await page.goto(missing);
+    await expect(page.getByText("We can't find that page")).toBeVisible();
+  }
 });
 
 test("a teacher makes and deletes groups; opening the other side's link explains itself", async ({ page, browser }) => {
   page.on("dialog", (d) => d.accept());
-  await page.goto("/teacher/signup");
-  await page.getByLabel("Made-up name").fill("Mr. Moss Placeholder");
-  await page.getByLabel("Password").fill("made-up-pass");
-  await page.getByRole("button", { name: "Get my ID" }).click();
+  await getTeacher(page, browser, "Mr. Moss Placeholder");
   await page.getByRole("link", { name: "Go to my dashboard" }).click();
   await page.getByLabel("New class name").fill("Fake Geology");
   await page.getByRole("button", { name: "Create class" }).click();
   const code = await page.getByTestId("class-code").innerText();
 
-  const student = await (await browser.newContext()).newPage();
-  await student.goto("/student/signup");
-  await student.getByLabel("Made-up name").fill("Pebble Testerly");
-  await student.getByLabel("Password").fill("made-up-pass");
-  await student.getByRole("button", { name: "Get my ID" }).click();
+  const student = await newPage(browser);
+  await getId(student, `${SAMPLE}/student`, "Pebble Testerly");
   await student.getByRole("link", { name: "Go to my dashboard" }).click();
   await student.getByLabel("Class code").fill(code);
   await student.getByRole("button", { name: "Join class" }).click();
@@ -99,8 +99,8 @@ test("a teacher makes and deletes groups; opening the other side's link explains
   await student.goto("/dashboard");
   await expect(student.getByText("Project Group")).toBeVisible();
 
-  await student.goto("/teacher");
+  await student.goto(`${SAMPLE}/teacher`);
   await expect(student.getByText("You're signed in as a student")).toBeVisible();
-  await student.getByRole("button", { name: "Sign out and continue" }).click();
+  await student.getByRole("button", { name: /^Sign out and use/ }).click();
   await expect(student.getByRole("link", { name: "Get a teacher ID" })).toBeVisible();
 });

@@ -28,9 +28,9 @@ Practice on staging before the first production release, and after any change to
 1. **GitHub**: a public repository. On the free plan, required reviewers don't work in private ones, and Deploy refuses to continue without a reviewer.
 2. **Databases**: two separate Neon projects, one per site.
 3. **Vercel**: a token limited to one team. Deploy creates the two projects, `student-classroom-staging` and `student-classroom-production`, and gives each its `DATABASE_URL`.
-4. **GitHub > Settings > Environments**: create `staging` and `production`. Allow only the `main` branch in both. In `production`, add a required reviewer. In each, set the secrets `VERCEL_TOKEN`, and that site's own `DATABASE_URL` and `PRINCIPAL_CODE`.
+4. **GitHub > Settings > Environments**: create `staging` and `production`. Allow only the `main` branch in both. In `production`, add a required reviewer. In each, set the secrets `VERCEL_TOKEN`, and that site's own `DATABASE_URL` and `ADMIN_CODE`.
 5. **GitHub > Settings > Rules**: on `main`, require a pull request and the checks `Types and core tests` and `Browser tests`.
 
-To change the principal code, replace `PRINCIPAL_CODE` in the environment, then deploy again. Existing principals keep their accounts.
+To change the super admin code, replace `ADMIN_CODE` in the environment, then deploy again. Existing super admins keep their accounts.
 
 The Vercel token expires. When it does, create a new one and replace it in both environments.
