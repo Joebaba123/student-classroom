@@ -1,6 +1,6 @@
 # Student Classroom
 
-Students get an ID, join classes by code, form groups and chat. First version due January 11, 2027.
+Teachers create classes and share the code. Students get an ID, join by code, form groups and chat. First version due January 11, 2027.
 
 ## Rules
 - **Made-up data only.** Never add real student names, IDs or messages, in seeds, tests or screenshots.
@@ -8,6 +8,7 @@ Students get an ID, join classes by code, form groups and chat. First version du
 - Never edit a migration that has been merged. Add the next numbered file in `db/migrations/`.
 - Migrations must work with the previous version of the app, because a rollback restores code and not data. Add first; remove in a later release.
 - Every new table needs `enable row level security`, or Supabase exposes it publicly.
+- Teachers are rows in `students` with `role = 'teacher'`. They manage only classes whose `teacher_id` is theirs.
 - Check membership in `lib/`, not in pages. `VISIBLE` in `lib/messages.ts` decides who can see a chat.
 
 ## Commands

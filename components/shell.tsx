@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { signOutAction } from "@/app/actions";
+import type { Role } from "@/lib/accounts";
 import { getDb } from "@/lib/db";
 import { listConversations } from "@/lib/messages";
 import { requireStudent } from "@/lib/session";
@@ -25,10 +26,11 @@ export async function Shell({ children }: { children: ReactNode }) {
   );
 }
 
-export function IdCard({ name, no }: { name: string; no: string }) {
+export function IdCard({ name, no, role = "student" }: { name: string; no: string; role?: Role }) {
+  const label = role === "teacher" ? "Teacher ID" : "Student ID";
   return (
-    <section className="idcard" aria-label="Your student ID">
-      <p className="idcard-head">Student ID</p>
+    <section className="idcard" aria-label={label}>
+      <p className="idcard-head">{label}</p>
       <p className="idcard-no" data-testid="student-no">{no}</p>
       <p className="idcard-name">{name}</p>
     </section>

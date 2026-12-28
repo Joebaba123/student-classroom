@@ -14,6 +14,7 @@ export default async function Home() {
           <Link href="/signup" className="button">Get a student ID</Link>
           <Link href="/signin" className="button quiet">Sign in</Link>
         </div>
+        <p>Teaching a class? <Link href="/signup/teacher">Get a teacher ID</Link></p>
         <p className="note">This is a test version. Please use a made-up name.</p>
       </div>
       <IdCard name="Your name here" no="SC-······" />

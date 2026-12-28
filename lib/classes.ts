@@ -20,17 +20,27 @@ export interface Group {
 
 export async function joinClass(db: Db, studentId: number, rawCode: string): Promise<ClassInfo> {
   const code = rawCode.toUpperCase().replace(/[^A-Z0-9]/g, "");
-  const [cls] = await db.query<ClassInfo>(
-    "select id, name, teacher, schedule from classes where replace(code, '-', '') = $1",
-    [code],
-  );
-  if (!cls) throw new UserError("No class uses that code. Check it with your teacher.");
-  const added = await db.query(
-    "insert into enrollments (class_id, student_id) values ($1, $2) on conflict do nothing returning class_id",
-    [cls.id, studentId],
-  );
-  if (!added.length) throw new UserError(`You're already in ${cls.name}.`);
-  return cls;
+  return db.tx(async (q) => {
+    // The lock makes a join and a teacher's removal of the same student take turns.
+    const [cls] = await q.query<ClassInfo>(
+      "select id, name, teacher, schedule from classes where replace(code, '-', '') = $1 for share",
+      [code],
+    );
+    if (!cls) throw new UserError("No class uses that code. Check it with your teacher.");
+    const [who] = await q.query<{ role: string; removed: boolean }>(
+      `select role, exists (select 1 from class_removals where class_id = $1 and student_id = $2) as removed
+       from students where id = $2`,
+      [cls.id, studentId],
+    );
+    if (who.role !== "student") throw new UserError("Only students can join a class with a code.");
+    if (who.removed) throw new UserError(`Your teacher removed you from ${cls.name}. Ask them to let you back in.`);
+    const added = await q.query(
+      "insert into enrollments (class_id, student_id) values ($1, $2) on conflict do nothing returning class_id",
+      [cls.id, studentId],
+    );
+    if (!added.length) throw new UserError(`You're already in ${cls.name}.`);
+    return cls;
+  });
 }
 
 export function listClasses(db: Db, studentId: number): Promise<ClassCard[]> {
@@ -48,8 +58,8 @@ export function listClasses(db: Db, studentId: number): Promise<ClassCard[]> {
 
 /** Undefined when the class doesn't exist or the student isn't in it. */
 export async function getClass(db: Db, studentId: number, classId: number) {
-  const [info] = await db.query<ClassInfo>(
-    `select c.id, c.name, c.teacher, c.schedule from classes c
+  const [info] = await db.query<ClassInfo & { teacher_id: number | null }>(
+    `select c.id, c.name, c.teacher, c.schedule, c.teacher_id from classes c
      join enrollments e on e.class_id = c.id and e.student_id = $2 where c.id = $1`,
     [classId, studentId],
   );

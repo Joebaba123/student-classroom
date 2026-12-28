@@ -1,0 +1,95 @@
+import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
+import { register, signIn } from "../lib/accounts";
+import { createGroup, getClass, joinClass, listClasses } from "../lib/classes";
+import type { Db } from "../lib/db";
+import { listConversations, openClassChat, openDirectChat, openGroupChat, readMessages, sendMessage } from "../lib/messages";
+import { allowBack, changeCode, createClass, getTaught, listTaught, removeStudent } from "../lib/teaching";
+import { testDb } from "./helpers";
+
+let db: Db;
+let teacher: number, rival: number, ana: number, classId: number, code: string;
+const student = async (name = "Fake Student") => (await register(db, name, "password1")).id;
+beforeAll(async () => void (db = await testDb()));
+beforeEach(async () => {
+  teacher = (await register(db, "Ms. Fake Teacher", "password1", "teacher")).id;
+  rival = (await register(db, "Mr. Fake Rival", "password1", "teacher")).id;
+  ana = await student("Fake Ana");
+  classId = await createClass(db, teacher, "  Fake   Biology ", "Mon, 9:00 AM");
+  code = (await getTaught(db, teacher, classId))!.code;
+});
+afterAll(() => db.close());
+
+test("teachers get their own kind of ID and can sign in with it", async () => {
+  const t = await register(db, "Ms. Fake", "password1", "teacher");
+  expect(t.student_no).toMatch(/^TC-\w{6}$/);
+  expect((await signIn(db, t.student_no.toLowerCase().replace("-", " "), "password1")).role).toBe("teacher");
+});
+
+test("a new class has a code that lets students in, and lists them", async () => {
+  expect(code).toMatch(/^\w{3}-\w{3}$/);
+  await joinClass(db, ana, code.toLowerCase());
+  await createGroup(db, ana, classId, "Fake Group");
+  expect((await listClasses(db, ana))[0]).toMatchObject({ name: "Fake Biology", teacher: "Ms. Fake Teacher" });
+  expect(await listTaught(db, teacher)).toMatchObject([{ id: classId, students: 1 }]);
+  expect((await getTaught(db, teacher, classId))!.roster).toMatchObject([{ id: ana, name: "Fake Ana", group_name: "Fake Group" }]);
+});
+
+test("students can't create classes, and teachers can't join them", async () => {
+  await expect(createClass(db, ana, "Nope", "")).rejects.toThrow("Only teachers");
+  await expect(createClass(db, teacher, " ", "")).rejects.toThrow("class name");
+  await expect(joinClass(db, rival, code)).rejects.toThrow("Only students");
+});
+
+test("a removed student loses the class, group and chats, and can't rejoin until allowed", async () => {
+  await joinClass(db, ana, code);
+  const group = await createGroup(db, ana, classId, "Fake Group");
+  const chats = [await openClassChat(db, ana, classId), await openGroupChat(db, ana, group)];
+  await removeStudent(db, teacher, classId, ana);
+  expect(await getClass(db, ana, classId)).toBeUndefined();
+  for (const c of chats) await expect(readMessages(db, ana, c)).rejects.toThrow("not a member");
+  await expect(joinClass(db, ana, code)).rejects.toThrow("Your teacher removed you");
+  expect(await getTaught(db, teacher, classId)).toMatchObject({ roster: [], removed: [{ id: ana }] });
+
+  await allowBack(db, teacher, classId, ana);
+  await joinClass(db, ana, code);
+  expect((await getTaught(db, teacher, classId))!).toMatchObject({ roster: [{ id: ana, group_name: null }], removed: [] });
+});
+
+test("only the class's own teacher can see or manage it", async () => {
+  await joinClass(db, ana, code);
+  for (const other of [rival, ana]) {
+    expect(await getTaught(db, other, classId)).toBeUndefined();
+    await expect(removeStudent(db, other, classId, ana)).rejects.toThrow("don't teach");
+    await expect(allowBack(db, other, classId, ana)).rejects.toThrow("don't teach");
+    await expect(changeCode(db, other, classId)).rejects.toThrow("don't teach");
+  }
+  await expect(openClassChat(db, rival, classId)).rejects.toThrow("not a member");
+  await expect(openDirectChat(db, rival, ana)).rejects.toThrow("in your classes");
+  await expect(removeStudent(db, teacher, classId, rival)).rejects.toThrow("isn't in this class");
+});
+
+test("changing the code shuts out the old one and keeps the students", async () => {
+  await joinClass(db, ana, code);
+  await changeCode(db, teacher, classId);
+  await expect(joinClass(db, await student(), code)).rejects.toThrow("No class uses that code");
+  const now = (await getTaught(db, teacher, classId))!;
+  expect(now.code).not.toBe(code);
+  expect(now.roster).toHaveLength(1);
+});
+
+test("teacher and student can message each other and share the class chat", async () => {
+  await joinClass(db, ana, code);
+  const direct = await openDirectChat(db, teacher, ana);
+  expect(await openDirectChat(db, ana, teacher)).toBe(direct);
+  await sendMessage(db, teacher, direct, "See me after class");
+  expect((await readMessages(db, ana, direct))[0]).toMatchObject({ sender: "Ms. Fake Teacher" });
+  const chat = await openClassChat(db, teacher, classId);
+  await sendMessage(db, ana, chat, "Good morning");
+  expect((await listConversations(db, teacher)).find((c) => c.id === chat)).toMatchObject({ unread: 1 });
+});
+
+test("group chats stay private to the group", async () => {
+  await joinClass(db, ana, code);
+  const chat = await openGroupChat(db, ana, await createGroup(db, ana, classId, "Fake Group"));
+  await expect(readMessages(db, teacher, chat)).rejects.toThrow("not a member");
+});

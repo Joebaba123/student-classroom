@@ -13,6 +13,7 @@ export default function SignUp() {
         hint="Test version: don't use a real name. Passwords need at least 8 characters."
         inputProps={{ maxLength: 60, placeholder: "e.g. Kiwi Sampleton" }} />
       <p>Already have an ID? <Link href="/signin">Sign in</Link></p>
+      <p>Teaching a class? <Link href="/signup/teacher">Get a teacher ID</Link></p>
     </main>
   );
 }

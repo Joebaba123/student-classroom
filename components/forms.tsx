@@ -13,6 +13,7 @@ export function FieldForm(props: {
   hint?: string;
   submit: string;
   hidden?: Record<string, string | number>;
+  extra?: { name: string; label: string; placeholder?: string; maxLength?: number };
   password?: "new-password" | "current-password";
   inputProps?: React.InputHTMLAttributes<HTMLInputElement>;
 }) {
@@ -26,6 +27,13 @@ export function FieldForm(props: {
         <input id={id} name={props.name} defaultValue={state.value} required autoComplete="off"
           aria-describedby={`${id}-note`} aria-invalid={!!state.error} {...props.inputProps} />
       </div>
+      {props.extra && (
+        <div className="field">
+          <label htmlFor={`${id}-extra`}>{props.extra.label}</label>
+          <input id={`${id}-extra`} name={props.extra.name} defaultValue={state.extra} autoComplete="off"
+            placeholder={props.extra.placeholder} maxLength={props.extra.maxLength} />
+        </div>
+      )}
       {props.password && (
         <div className="field">
           <label htmlFor={`${id}-pw`}>Password</label>
@@ -41,16 +49,18 @@ export function FieldForm(props: {
   );
 }
 
-/** One button that runs an action. */
+/** One button that runs an action, after a question if `confirm` is set. */
 export function ButtonForm(props: {
   action: Action;
   hidden: Record<string, string | number>;
   className?: string;
+  confirm?: string;
   children: ReactNode;
 }) {
   const [state, action, pending] = useActionState(props.action, {});
   return (
-    <form action={action} className="button-form">
+    <form action={action} className="button-form"
+      onSubmit={(e) => { if (props.confirm && !window.confirm(props.confirm)) e.preventDefault(); }}>
       {Object.entries(props.hidden).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
       <button className={props.className ?? "button quiet"} disabled={pending}>{props.children}</button>
       {state.error && <p className="note error" role="alert">{state.error}</p>}

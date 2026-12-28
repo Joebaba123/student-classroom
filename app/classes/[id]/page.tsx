@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { createGroupAction, joinGroupAction, leaveGroupAction, openChatAction } from "@/app/actions";
 import { ButtonForm, FieldForm } from "@/components/forms";
 import { Shell } from "@/components/shell";
+import { TeacherClass } from "@/components/teacher";
 import { getClass } from "@/lib/classes";
 import { getDb } from "@/lib/db";
 import { toId } from "@/lib/params";
@@ -12,7 +13,9 @@ export const metadata: Metadata = { title: "Class" };
 
 export default async function ClassPage({ params }: { params: Promise<{ id: string }> }) {
   const me = await requireStudent();
-  const cls = await getClass(await getDb(), me.id, toId((await params).id));
+  const id = toId((await params).id);
+  if (me.role === "teacher") return <TeacherClass me={me} id={id} />;
+  const cls = await getClass(await getDb(), me.id, id);
   if (!cls) notFound();
   const mine = cls.groups.find((g) => g.members.some((m) => m.id === me.id));
   return (
@@ -22,7 +25,12 @@ export default async function ClassPage({ params }: { params: Promise<{ id: stri
           <h1>{cls.name}</h1>
           <p>{cls.teacher} · {cls.schedule}</p>
         </div>
-        <ButtonForm action={openChatAction} hidden={{ kind: "class", id: cls.id }} className="button">Open class chat</ButtonForm>
+        <div className="row">
+          {cls.teacher_id && (
+            <ButtonForm action={openChatAction} hidden={{ kind: "direct", id: cls.teacher_id }}>Message teacher</ButtonForm>
+          )}
+          <ButtonForm action={openChatAction} hidden={{ kind: "class", id: cls.id }} className="button">Open class chat</ButtonForm>
+        </div>
       </div>
       <div className="dash">
         <section>
