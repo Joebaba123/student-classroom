@@ -21,6 +21,7 @@ Practice on staging before the first production release, and after any change to
 | Date | Site | From | To | Time taken | Result |
 | --- | --- | --- | --- | --- | --- |
 | 2026-12-28 | Staging | `59dbe79` | | 91 s | Failed: the site didn't change, because `vercel rollback` without an id only reports its status. The workflow now names the version. |
+| 2026-12-28 | Staging | `c898744` | `59dbe79` | 39 s | Passed. Signing up, joining a class, joining a group and chatting all worked on the older version, with the newer database. |
 
 ## One-time setup
 
