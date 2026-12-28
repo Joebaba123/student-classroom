@@ -68,7 +68,7 @@ export async function SchoolDashboard({ me, school, search }: { me: Me; school: 
     <Shell>
       <div className="dash">
         <section>
-          {admin && <p><Link href="/dashboard">Back to all schools</Link></p>}
+          {admin && <p><Link href="/admin/dashboard">Back to all schools</Link></p>}
           <h1>{admin ? school.name : "Whole school"}</h1>
           {admin && <><h2>Principals</h2>{principals.length ? <People people={principals} kind="principal" /> : none}</>}
           <h2 id="teachers">Teachers ({totals.teachers})</h2>
@@ -105,7 +105,7 @@ export async function SchoolDashboard({ me, school, search }: { me: Me; school: 
           {!admin && <IdCard name={me.name} no={me.student_no} role="principal" />}
           {admin && <Codes me={me} school={school} role="principal" />}
           <Codes me={me} school={school} role="teacher" />
-          <form className="panel field-form" action="/dashboard" role="search">
+          <form className="panel field-form" action={`/${me.role}/dashboard`} role="search">
             {admin && <input type="hidden" name="school" value={school.id} />}
             <div className="field">
               <label htmlFor="q">Search names, IDs or codes</label>

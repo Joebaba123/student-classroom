@@ -18,14 +18,14 @@ export default async function ChatPage({ params }: { params: Promise<{ id: strin
   const initial = await readMessages(db, me.id, chat.id);
   return (
     <Shell>
-      <Link href="/messages">All messages</Link>
+      <Link href={`/${me.role}/messages`}>All messages</Link>
       <div className="titlebar">
         <div>
           <h1>{chat.title}</h1>
           <p>{chat.subtitle}</p>
         </div>
       </div>
-      <Chat key={chat.id} id={chat.id} me={me.id} initial={initial} />
+      <Chat key={chat.id} id={chat.id} side={me.role} me={me.id} initial={initial} />
     </Shell>
   );
 }

@@ -1,23 +1,43 @@
 import "server-only";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
-import { createSession, endSession, SESSION_DAYS, studentForToken, type Me } from "./accounts";
+import { createSession, endSession, SESSION_DAYS, studentForToken, type Me, type Role } from "./accounts";
 import { getDb } from "./db";
+import { SIDES, toSide } from "./roles";
 import { markSeen } from "./watching";
 
-const COOKIE = "session";
+// Each side has its own sign-in, so one browser can have a teacher in one tab and
+// a student in another. The page's address says which side it is on.
+const cookieOf = (side: Role) => `session_${side}`;
+/** From before sides had their own. It still works for the side it belongs to. */
+const OLD_COOKIE = "session";
 /** Which school this browser used last, so that the front page can suggest it. */
 const SCHOOL = "school";
 
-export const currentStudent = cache(async (): Promise<Me | undefined> => {
-  const token = (await cookies()).get(COOKIE)?.value;
-  if (!token) return undefined;
+/** proxy.ts sets this from the page's address, and scripts on a page send it themselves. */
+const currentSide = async () => toSide((await headers()).get("x-side") ?? "");
+
+/** Who is signed in on a side: the page's own, unless another is named. */
+export const currentStudent = cache(async (named?: Role): Promise<Me | undefined> => {
+  const side = named ?? (await currentSide());
+  if (!side) return undefined;
+  const jar = await cookies();
   const db = await getDb();
-  const me = await studentForToken(db, token);
-  if (me?.stale) await markSeen(db, me.id);
-  return me;
+  for (const name of [cookieOf(side), OLD_COOKIE]) {
+    const token = jar.get(name)?.value;
+    const me = token ? await studentForToken(db, token) : undefined;
+    if (me?.role !== side) continue;
+    if (me.stale) await markSeen(db, me.id);
+    return me;
+  }
+  return undefined;
 });
+
+/** Everyone signed in on this browser, at most one per side. */
+export async function signedIn(): Promise<Me[]> {
+  return (await Promise.all(SIDES.map((side) => currentStudent(side)))).filter((me) => me !== undefined);
+}
 
 export async function requireStudent(): Promise<Me> {
   return (await currentStudent()) ?? redirect("/");
@@ -27,17 +47,28 @@ export async function lastSchool(): Promise<string | undefined> {
   return (await cookies()).get(SCHOOL)?.value;
 }
 
-export async function startSession(studentId: number, schoolSlug?: string): Promise<void> {
-  const token = await createSession(await getDb(), studentId);
+export async function startSession(person: { id: number; role: Role }, schoolSlug?: string): Promise<void> {
+  const token = await createSession(await getDb(), person.id);
   const options = { httpOnly: true, sameSite: "lax", secure: !!process.env.VERCEL, path: "/" } as const;
   const jar = await cookies();
-  jar.set(COOKIE, token, { ...options, maxAge: SESSION_DAYS * 86_400 });
+  jar.set(cookieOf(person.role), token, { ...options, maxAge: SESSION_DAYS * 86_400 });
   if (schoolSlug) jar.set(SCHOOL, schoolSlug, { ...options, maxAge: 365 * 86_400 });
 }
 
-export async function stopSession(): Promise<void> {
+/** Signs out one side and returns who it was. The others stay signed in. */
+export async function stopSession(named?: Role): Promise<Me | undefined> {
+  const side = named ?? (await currentSide());
+  if (!side) return undefined;
   const jar = await cookies();
-  const token = jar.get(COOKIE)?.value;
-  if (token) await endSession(await getDb(), token);
-  jar.delete(COOKIE);
+  const db = await getDb();
+  let who: Me | undefined;
+  for (const name of [cookieOf(side), OLD_COOKIE]) {
+    const token = jar.get(name)?.value;
+    const me = token ? await studentForToken(db, token) : undefined;
+    if (!token || (name === OLD_COOKIE && me?.role !== side)) continue;
+    await endSession(db, token);
+    jar.delete(name);
+    who ??= me;
+  }
+  return who;
 }

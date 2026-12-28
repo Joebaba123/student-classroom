@@ -19,7 +19,7 @@ export default async function Messages() {
         <ul className="rows inbox">
           {chats.map((c) => (
             <li key={c.id}>
-              <Link href={`/messages/${c.id}`}>
+              <Link href={`/${me.role}/messages/${c.id}`}>
                 <strong>{c.title}</strong> <span className="note">{c.subtitle}</span>
                 <span className="preview">{c.last_body ? `${c.last_sender}: ${c.last_body}` : "No messages yet"}</span>
               </Link>

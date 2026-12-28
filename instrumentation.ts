@@ -8,7 +8,8 @@ export const onRequestError: Instrumentation.onRequestError = async (error, requ
     const { studentForToken } = await import("./lib/accounts");
     const { reportProblem } = await import("./lib/watching");
     const db = await getDb();
-    const cookie = String(request.headers.cookie ?? "").match(/(?:^|;\s*)session=([\w-]+)/)?.[1];
+    const side = request.headers["x-side"] ?? request.path.split("/")[1];
+    const cookie = String(request.headers.cookie ?? "").match(new RegExp(`(?:^|;\\s*)session_${/^\w+$/.test(String(side)) ? side : "none"}=([\\w-]+)`))?.[1];
     const who = cookie ? await studentForToken(db, cookie) : undefined;
     await reportProblem(db, {
       source: "server",

@@ -80,7 +80,7 @@ export async function AdminDashboard({ me, search }: { me: Me; search: string })
                   <p>{count(s.students, "student")} · {count(s.teachers, "teacher")} · {s.principals ? count(s.principals, "principal") : "no principal yet"}</p>
                   <p className="note">{s.online} online · Link: <Link href={`/s/${s.slug}`}>/s/{s.slug}</Link></p>
                 </div>
-                <Link className="button quiet" href={`/dashboard?school=${s.id}`}>Open</Link>
+                <Link className="button quiet" href={`/admin/dashboard?school=${s.id}`}>Open</Link>
               </li>
             ))}
           </ul>
@@ -105,7 +105,7 @@ export async function AdminDashboard({ me, search }: { me: Me; search: string })
             <FieldForm action={superviseAction} name="typed" label="New school's name" submit="Add school" hidden={{ change: "add-school" }}
               hint="Then open the school to get its principal code." inputProps={{ maxLength: 80 }} />
           </div>
-          <form className="panel field-form" action="/dashboard" role="search">
+          <form className="panel field-form" action="/admin/dashboard" role="search">
             <div className="field">
               <label htmlFor="q">Search people or schools</label>
               <input id="q" name="q" type="search" defaultValue={search} maxLength={60} />

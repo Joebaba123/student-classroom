@@ -4,7 +4,7 @@ import { getId as signUp, SAMPLE } from "./people";
 const getId = (page: Page, name: string) => signUp(page, `${SAMPLE}/student`, name);
 
 async function joinClass(page: Page, code: string) {
-  await page.goto("/dashboard");
+  await page.goto("/student/dashboard");
   await page.getByLabel("Class code").fill(code);
   await page.getByRole("button", { name: "Join class" }).click();
 }
@@ -23,7 +23,7 @@ test("get an ID, join a class, see it on the dashboard, sign back in", async ({ 
 
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page.getByRole("link", { name: "Get a student ID" })).toBeVisible();
-  await page.goto("/dashboard");
+  await page.goto("/student/dashboard");
   await expect(page).toHaveURL(/\/$/);
   await page.getByRole("link", { name: "Yes, continue" }).click();
   await page.getByRole("link", { name: "I'm a student" }).click();
@@ -75,7 +75,8 @@ test("a stranger can't open someone else's class or chat", async ({ page, browse
     await stranger.goto(url);
     await expect(stranger.getByText("We can't find that page")).toBeVisible();
   }
-  const api = chatUrl.replace("/messages/", "/api/messages/");
-  expect((await stranger.request.get(api)).status()).toBe(400);
-  expect((await request.get(api)).status()).toBe(401);
+  const api = chatUrl.replace("/student/messages/", "/api/messages/");
+  const headers = { "x-side": "student" };
+  expect((await stranger.request.get(api, { headers })).status()).toBe(400);
+  expect((await request.get(api, { headers })).status()).toBe(401);
 });

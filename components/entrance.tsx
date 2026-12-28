@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { signInAction, signOutAction, signUpAction } from "@/app/actions";
 import type { Role } from "@/lib/accounts";
 import { getDb } from "@/lib/db";
@@ -25,16 +25,18 @@ const hidden = ({ role, school }: Props) => ({ role, school: school?.slug ?? "" 
 const capital = (s: string) => s[0].toUpperCase() + s.slice(1);
 
 export async function Landing({ role, school }: Props) {
-  const me = await currentStudent();
+  const me = await currentStudent(role);
+  // Already signed in on this side, so there is nothing to ask.
+  if (me && me.school_id === (school?.id ?? null)) redirect(`/${role}/dashboard`);
   const { label, title, lead, noun, prefix } = ENTRANCES[role];
   const base = entrancePath(role, school?.slug);
-  // One browser holds one sign-in, so say so instead of opening the wrong side.
+  // A browser holds one person per side, so say so instead of opening another school.
   if (me)
     return (
       <main className="narrow">
         <h1>You&apos;re signed in as a {ENTRANCES[me.role].noun}</h1>
         <p>This browser is signed in as {me.name} ({me.student_no}){me.school && ` at ${me.school}`}.</p>
-        <Link href="/dashboard" className="button">Go to my dashboard</Link>
+        <Link href={`/${role}/dashboard`} className="button">Go to my dashboard</Link>
         <form action={signOutAction}>
           <input type="hidden" name="role" value={role} />
           <input type="hidden" name="school" value={school?.slug ?? ""} />

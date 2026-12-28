@@ -9,6 +9,7 @@ Many schools share one site. In each, teachers create classes and share the code
 - Migrations must work with the previous version of the app, because a rollback restores code and not data. Add first; remove in a later release.
 - Every new table needs `enable row level security`, or Supabase exposes it publicly.
 - `/` lists the schools. People enter at `/s/<school>/student`, `/teacher` or `/principal`, and the super admin at `/admin`. Nothing links to `/admin`.
+- Signed-in pages are at `/<role>/...`, and each role has its own sign-in cookie, so one browser can hold several. `proxy.ts` reads the role from the address; scripts calling `/api` send it as `x-side`.
 - Schools are closed to each other. Every query about people or classes must stay within one `school_id`, except for the super admin.
 - Students sign up freely. A teacher needs a one-time code from their principal, and a principal one from the super admin.
 - The super admin can delete anything, so becoming one needs the `ADMIN_CODE` secret. Never write the real one in the repo.
