@@ -1,11 +1,13 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { createClassAction, manageClassAction, openChatAction } from "@/app/actions";
+import { createClassAction, createClassGroupAction, manageClassAction, openChatAction } from "@/app/actions";
 import type { Student } from "@/lib/accounts";
 import { getDb } from "@/lib/db";
 import { getTaught, listTaught } from "@/lib/teaching";
-import { ButtonForm, FieldForm } from "./forms";
+import { ButtonForm, FieldForm, PickForm } from "./forms";
 import { IdCard, Shell } from "./shell";
+
+const count = (n: number, thing: string) => `${n} ${thing}${n === 1 ? "" : "s"}`;
 
 export async function TeacherDashboard({ me }: { me: Student }) {
   const classes = await listTaught(await getDb(), me.id);
@@ -23,7 +25,7 @@ export async function TeacherDashboard({ me }: { me: Student }) {
                   <h2><Link href={`/classes/${c.id}`}>{c.name}</Link></h2>
                   <p>{c.schedule}</p>
                   <p className="card-foot">
-                    Code <strong>{c.code}</strong> · {c.students} {c.students === 1 ? "student" : "students"}
+                    Code <strong>{c.code}</strong> · {count(c.students, "student")}
                   </p>
                 </li>
               ))}
@@ -64,9 +66,17 @@ export async function TeacherClass({ me, id }: { me: Student; id: number }) {
               <li key={s.id} aria-label={s.name}>
                 <div>
                   <h3>{s.name}</h3>
-                  <p className="note">{s.student_no} · {s.group_name ?? "No group yet"}</p>
+                  <p className="note">{s.student_no}</p>
                 </div>
                 <div className="row">
+                  <PickForm action={manageClassAction} name="group_id" label={`Group for ${s.name}`} value={s.group_id ?? 0}
+                    hidden={{ change: "set-group", class_id: cls.id, student_id: s.id }}
+                    options={[
+                      { value: 0, label: "No group" },
+                      ...cls.groups.map((g) => ({
+                        value: g.id, label: g.name, disabled: g.members >= g.max_members && g.id !== s.group_id,
+                      })),
+                    ]} />
                   <ButtonForm action={openChatAction} hidden={{ kind: "direct", id: s.id }}>Message</ButtonForm>
                   <ButtonForm action={manageClassAction} className="button quiet danger"
                     hidden={{ change: "remove", class_id: cls.id, student_id: s.id }}
@@ -77,6 +87,30 @@ export async function TeacherClass({ me, id }: { me: Student; id: number }) {
               </li>
             ))}
           </ul>
+          <h2>Groups</h2>
+          {cls.groups.length === 0 && <p className="empty">No groups yet. Create one here, or let students make their own.</p>}
+          <ul className="rows">
+            {cls.groups.map((g) => (
+              <li key={g.id} aria-label={g.name}>
+                <div>
+                  <h3>{g.name}</h3>
+                  <p>{cls.roster.filter((s) => s.group_id === g.id).map((s) => s.name).join(", ") || "Nobody yet"}</p>
+                  <p className="note">{g.members} of {g.max_members} places taken · {count(g.messages, "message")}</p>
+                </div>
+                <ButtonForm action={manageClassAction} className="button quiet danger"
+                  hidden={{ change: "delete-group", class_id: cls.id, group_id: g.id }}
+                  confirm={`Delete ${g.name} and its chat (${count(g.messages, "message")})? This can't be undone. Its members stay in the class.`}>
+                  Delete group
+                </ButtonForm>
+              </li>
+            ))}
+          </ul>
+          <div className="panel">
+            <FieldForm action={createClassGroupAction} name="name" label="New group name" submit="Create group"
+              hint="Students can join it themselves, or you can place them from the student list."
+              hidden={{ class_id: cls.id }} inputProps={{ maxLength: 40 }}
+              extra={{ name: "size", label: "Most students (2 to 50)", placeholder: "5", maxLength: 2 }} />
+          </div>
           {cls.removed.length > 0 && (
             <>
               <h2>Removed</h2>
@@ -105,6 +139,17 @@ export async function TeacherClass({ me, id }: { me: Student; id: number }) {
               confirm="Change the class code? The old one stops working. Students already in the class stay.">
               Change code
             </ButtonForm>
+          </div>
+          <div className="panel codebox">
+            <h2>Class chat</h2>
+            <p className="note">{count(cls.messages, "message")}</p>
+            {cls.messages > 0 && (
+              <ButtonForm action={manageClassAction} className="button quiet danger"
+                hidden={{ change: "delete-class-chat", class_id: cls.id }}
+                confirm={`Delete all ${count(cls.messages, "message")} in the class chat, for everyone? This can't be undone.`}>
+                Delete class chat
+              </ButtonForm>
+            )}
           </div>
         </aside>
       </div>

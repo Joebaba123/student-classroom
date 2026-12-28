@@ -1,12 +1,12 @@
 // Finds this site's Vercel project in the account that owns VERCEL_TOKEN.
-//   setup  creates the project if needed, and gives it its secrets
+//   setup  creates the project if needed, and gives it the DATABASE_URL
 //   find   only looks the project up
 //   url    prints the project's live address
 //   previous  prints the id of the version that was live before this one
 // setup and find pass the ids to later GitHub Actions steps.
 import { appendFileSync } from "node:fs";
 
-const { VERCEL_TOKEN, SITE, DATABASE_URL, TEACHER_CODE, GITHUB_ENV } = process.env;
+const { VERCEL_TOKEN, SITE, DATABASE_URL, GITHUB_ENV } = process.env;
 const command = process.argv[2];
 
 function stop(message) {
@@ -68,12 +68,9 @@ if (command === "url") {
 } else {
   if (command === "setup") {
     if (!DATABASE_URL) stop("The DATABASE_URL secret is missing.");
-    if ((TEACHER_CODE ?? "").replace(/[^A-Za-z0-9]/g, "").length < 12)
-      stop("The TEACHER_CODE secret needs at least 12 letters and numbers.");
-    for (const [key, value] of Object.entries({ DATABASE_URL, TEACHER_CODE }))
-      await api("POST", `/v10/projects/${project.id}/env?upsert=true&${team}`, {
-        key, value, type: "sensitive", target: ["production"],
-      });
+    await api("POST", `/v10/projects/${project.id}/env?upsert=true&${team}`, {
+      key: "DATABASE_URL", value: DATABASE_URL, type: "sensitive", target: ["production"],
+    });
   }
   if (GITHUB_ENV) appendFileSync(GITHUB_ENV, `VERCEL_ORG_ID=${teams[0].id}\nVERCEL_PROJECT_ID=${project.id}\n`);
   console.log(`Using ${name}.`);

@@ -11,7 +11,7 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:3000. Students start at `/student` and teachers at `/teacher`. The teacher code on your own computer is `LOCAL-TEACHER`. A student can join one of these made-up classes: `MATH-7K2`, `SCI-4QX`, `ENG-9TB`, `ICT-3HV`.
+Open http://localhost:3000. Students start at `/student` and teachers at `/teacher`. A student can join one of these made-up classes: `MATH-7K2`, `SCI-4QX`, `ENG-9TB`, `ICT-3HV`.
 
 All data is made up. Please keep it that way.
 
@@ -20,5 +20,6 @@ For tests and conventions see [CLAUDE.md](CLAUDE.md). For releases and rollback 
 ## Not in this version
 
 - Teacher access to group chats and to other people's direct messages.
+- Teacher approval. Anyone who opens `/teacher` can get a teacher ID, but a teacher only controls the classes they create.
 - Password reset. A student who forgets their password needs a new ID.
 - Limits on how many IDs one person can create.

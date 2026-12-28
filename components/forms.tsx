@@ -13,7 +13,7 @@ export function FieldForm(props: {
   hint?: string;
   submit: string;
   hidden?: Record<string, string | number>;
-  extra?: { name: string; label: string; placeholder?: string; maxLength?: number; required?: boolean };
+  extra?: { name: string; label: string; placeholder?: string; maxLength?: number };
   password?: "new-password" | "current-password";
   inputProps?: React.InputHTMLAttributes<HTMLInputElement>;
 }) {
@@ -31,7 +31,7 @@ export function FieldForm(props: {
         <div className="field">
           <label htmlFor={`${id}-extra`}>{props.extra.label}</label>
           <input id={`${id}-extra`} name={props.extra.name} defaultValue={state.extra} autoComplete="off"
-            placeholder={props.extra.placeholder} maxLength={props.extra.maxLength} required={props.extra.required} />
+            placeholder={props.extra.placeholder} maxLength={props.extra.maxLength} />
         </div>
       )}
       {props.password && (
@@ -63,6 +63,29 @@ export function ButtonForm(props: {
       onSubmit={(e) => { if (props.confirm && !window.confirm(props.confirm)) e.preventDefault(); }}>
       {Object.entries(props.hidden).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
       <button className={props.className ?? "button quiet"} disabled={pending}>{props.children}</button>
+      {state.error && <p className="note error" role="alert">{state.error}</p>}
+    </form>
+  );
+}
+
+/** A list that saves as soon as something is picked. */
+export function PickForm(props: {
+  action: Action;
+  hidden: Record<string, string | number>;
+  name: string;
+  label: string;
+  value: number;
+  options: { value: number; label: string; disabled?: boolean }[];
+}) {
+  const [state, action, pending] = useActionState(props.action, {});
+  return (
+    <form action={action} className="button-form">
+      {Object.entries(props.hidden).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
+      {/* The key resets the list to what was really saved, including after an error. */}
+      <select key={`${props.value}-${state.error ?? ""}`} name={props.name} aria-label={props.label} defaultValue={props.value}
+        aria-busy={pending} onChange={(e) => e.currentTarget.form?.requestSubmit()}>
+        {props.options.map((o) => <option key={o.value} value={o.value} disabled={o.disabled}>{o.label}</option>)}
+      </select>
       {state.error && <p className="note error" role="alert">{state.error}</p>}
     </form>
   );

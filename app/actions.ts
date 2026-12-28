@@ -2,13 +2,14 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { isTeacherCode, register, signIn, type Role } from "@/lib/accounts";
+import { register, signIn, type Role } from "@/lib/accounts";
 import { createGroup, joinClass, joinGroup, leaveGroup } from "@/lib/classes";
 import { getDb } from "@/lib/db";
 import { UserError } from "@/lib/errors";
 import { openClassChat, openDirectChat, openGroupChat } from "@/lib/messages";
 import { toId } from "@/lib/params";
-import { allowBack, changeCode, createClass, removeStudent } from "@/lib/teaching";
+import { roleFromPath } from "@/lib/roles";
+import { allowBack, changeCode, createClass, createClassGroup, deleteClassChat, deleteGroup, removeStudent, setGroup } from "@/lib/teaching";
 import { currentStudent, requireStudent, startSession, stopSession } from "@/lib/session";
 
 export interface FormState {
@@ -37,12 +38,7 @@ const roleIn = (form: FormData): Role => (text(form, "role") === "teacher" ? "te
 
 export async function signUpAction(_: FormState, form: FormData): Promise<FormState> {
   const name = text(form, "name");
-  const role = roleIn(form);
-  const r = await attempt(name, async () => {
-    if (role === "teacher" && !isTeacherCode(text(form, "teacher_code")))
-      throw new UserError("That isn't the school's teacher code. Ask your school for it.");
-    return register(await getDb(), name, text(form, "password"), role);
-  });
+  const r = await attempt(name, async () => register(await getDb(), name, text(form, "password"), roleIn(form)));
   if ("state" in r) return r.state;
   await startSession(r.ok.id);
   redirect("/welcome");
@@ -56,10 +52,11 @@ export async function signInAction(_: FormState, form: FormData): Promise<FormSt
   redirect("/dashboard");
 }
 
-export async function signOutAction(): Promise<void> {
+/** Returns to the entrance named in the form, or else to the person's own. */
+export async function signOutAction(form: FormData): Promise<void> {
   const me = await currentStudent();
   await stopSession();
-  redirect(me?.role === "teacher" ? "/teacher" : "/student");
+  redirect(`/${roleFromPath(text(form, "to")) ?? me?.role ?? "student"}`);
 }
 
 export async function joinClassAction(_: FormState, form: FormData): Promise<FormState> {
@@ -113,6 +110,17 @@ export async function createClassAction(_: FormState, form: FormData): Promise<F
   redirect(`/classes/${r.ok}`);
 }
 
+export async function createClassGroupAction(_: FormState, form: FormData): Promise<FormState> {
+  const me = await requireStudent();
+  const classId = toId(form.get("class_id"));
+  const name = text(form, "name");
+  const size = text(form, "size");
+  const r = await attempt(name, async () => createClassGroup(await getDb(), me.id, classId, name, Number(size || 5)));
+  if ("state" in r) return { ...r.state, extra: size };
+  revalidatePath(`/classes/${classId}`);
+  return {};
+}
+
 /** The teacher's one-button changes to a class. lib/teaching.ts checks that they own it. */
 export async function manageClassAction(_: FormState, form: FormData): Promise<FormState> {
   const me = await requireStudent();
@@ -123,6 +131,9 @@ export async function manageClassAction(_: FormState, form: FormData): Promise<F
     switch (text(form, "change")) {
       case "remove": return removeStudent(db, me.id, classId, studentId);
       case "allow": return allowBack(db, me.id, classId, studentId);
+      case "delete-class-chat": return deleteClassChat(db, me.id, classId);
+      case "delete-group": return deleteGroup(db, me.id, classId, toId(form.get("group_id")));
+      case "set-group": return setGroup(db, me.id, classId, studentId, toId(form.get("group_id")));
       case "new-code": return changeCode(db, me.id, classId);
       default: throw new UserError("That isn't something you can change.");
     }

@@ -113,3 +113,5 @@ input::placeholder, textarea::placeholder { color: #6a7a78; }
 .classcode { font-size: 2.1rem; font-weight: 750; letter-spacing: .06em; line-height: 1.2; background: var(--pad); border-radius: 8px; padding: 8px 16px; width: 100%; text-align: center; }
 .button.quiet.danger { color: var(--error); border-color: var(--error); }
 .button.quiet.danger:hover { background: #a92a1f12; }
+
+select { font: inherit; color: inherit; max-width: 11em; padding: 8px 10px; border: 1px solid #83928f; border-radius: 8px; background: #fff; }
