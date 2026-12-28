@@ -1,0 +1,59 @@
+"use client";
+
+import { useActionState, useId, type ReactNode } from "react";
+import type { FormState } from "@/app/actions";
+
+type Action = (state: FormState, form: FormData) => Promise<FormState>;
+
+/** A form with one main field, an optional password, and room for an error. */
+export function FieldForm(props: {
+  action: Action;
+  name: string;
+  label: string;
+  hint?: string;
+  submit: string;
+  hidden?: Record<string, string | number>;
+  password?: "new-password" | "current-password";
+  inputProps?: React.InputHTMLAttributes<HTMLInputElement>;
+}) {
+  const [state, action, pending] = useActionState(props.action, {});
+  const id = useId();
+  return (
+    <form action={action} className="field-form">
+      {Object.entries(props.hidden ?? {}).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
+      <div className="field">
+        <label htmlFor={id}>{props.label}</label>
+        <input id={id} name={props.name} defaultValue={state.value} required autoComplete="off"
+          aria-describedby={`${id}-note`} aria-invalid={!!state.error} {...props.inputProps} />
+      </div>
+      {props.password && (
+        <div className="field">
+          <label htmlFor={`${id}-pw`}>Password</label>
+          <input id={`${id}-pw`} name="password" type="password" required maxLength={128}
+            minLength={props.password === "new-password" ? 8 : undefined} autoComplete={props.password} />
+        </div>
+      )}
+      <button className="button" disabled={pending}>{props.submit}</button>
+      <p id={`${id}-note`} className={state.error ? "note error" : "note"} role={state.error ? "alert" : undefined}>
+        {state.error ?? props.hint}
+      </p>
+    </form>
+  );
+}
+
+/** One button that runs an action. */
+export function ButtonForm(props: {
+  action: Action;
+  hidden: Record<string, string | number>;
+  className?: string;
+  children: ReactNode;
+}) {
+  const [state, action, pending] = useActionState(props.action, {});
+  return (
+    <form action={action} className="button-form">
+      {Object.entries(props.hidden).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
+      <button className={props.className ?? "button quiet"} disabled={pending}>{props.children}</button>
+      {state.error && <p className="note error" role="alert">{state.error}</p>}
+    </form>
+  );
+}

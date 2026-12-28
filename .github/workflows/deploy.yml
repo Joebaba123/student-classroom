@@ -1,0 +1,59 @@
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  tests:
+    uses: ./.github/workflows/ci.yml
+
+  staging:
+    needs: tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: { name: staging, url: "${{ vars.APP_URL }}" }
+    concurrency: { group: live-staging }
+    env: &deploy_env
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      DATABASE_CA_CERT: ${{ secrets.DATABASE_CA_CERT }}
+      APP_URL: ${{ vars.APP_URL }}
+      APP_VERSION: ${{ github.sha }}
+    steps: &deploy_steps
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: bash scripts/deploy.sh
+
+  # Without a required reviewer, GitHub would run the production job unasked.
+  # This stops the release if that setting is ever missing.
+  approval-is-on:
+    needs: staging
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          n=$(gh api "repos/$GITHUB_REPOSITORY/environments/production" \
+            --jq '[.protection_rules[] | select(.type == "required_reviewers")] | length')
+          if [ "$n" -lt 1 ]; then
+            echo "::error::The production environment has no required reviewer. See docs/release.md."
+            exit 1
+          fi
+
+  production:
+    needs: approval-is-on
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: { name: production, url: "${{ vars.APP_URL }}" }
+    concurrency: { group: live-production }
+    env: *deploy_env
+    steps: *deploy_steps

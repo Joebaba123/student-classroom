@@ -1,0 +1,95 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { register, signIn } from "@/lib/accounts";
+import { createGroup, joinClass, joinGroup, leaveGroup } from "@/lib/classes";
+import { getDb } from "@/lib/db";
+import { UserError } from "@/lib/errors";
+import { openClassChat, openDirectChat, openGroupChat } from "@/lib/messages";
+import { toId } from "@/lib/params";
+import { requireStudent, startSession, stopSession } from "@/lib/session";
+
+export interface FormState {
+  error?: string;
+  /** What was typed, so that an error doesn't wipe the form. */
+  value?: string;
+}
+
+const text = (form: FormData, key: string) => {
+  const v = form.get(key);
+  return typeof v === "string" ? v : "";
+};
+
+/** Turns a UserError into a message for the form. Other errors go to the error page. */
+async function attempt<T>(value: string, fn: () => Promise<T>): Promise<{ ok: T } | { state: FormState }> {
+  try {
+    return { ok: await fn() };
+  } catch (e) {
+    if (e instanceof UserError) return { state: { error: e.message, value } };
+    throw e;
+  }
+}
+
+export async function signUpAction(_: FormState, form: FormData): Promise<FormState> {
+  const name = text(form, "name");
+  const r = await attempt(name, async () => register(await getDb(), name, text(form, "password")));
+  if ("state" in r) return r.state;
+  await startSession(r.ok.id);
+  redirect("/welcome");
+}
+
+export async function signInAction(_: FormState, form: FormData): Promise<FormState> {
+  const no = text(form, "student_no");
+  const r = await attempt(no, async () => signIn(await getDb(), no, text(form, "password")));
+  if ("state" in r) return r.state;
+  await startSession(r.ok.id);
+  redirect("/dashboard");
+}
+
+export async function signOutAction(): Promise<void> {
+  await stopSession();
+  redirect("/");
+}
+
+export async function joinClassAction(_: FormState, form: FormData): Promise<FormState> {
+  const me = await requireStudent();
+  const code = text(form, "code");
+  const r = await attempt(code, async () => joinClass(await getDb(), me.id, code));
+  if ("state" in r) return r.state;
+  redirect(`/classes/${r.ok.id}`);
+}
+
+export async function createGroupAction(_: FormState, form: FormData): Promise<FormState> {
+  const me = await requireStudent();
+  const name = text(form, "name");
+  const classId = toId(form.get("class_id"));
+  const r = await attempt(name, async () => createGroup(await getDb(), me.id, classId, name));
+  if ("state" in r) return r.state;
+  revalidatePath(`/classes/${classId}`);
+  return {};
+}
+
+export async function joinGroupAction(_: FormState, form: FormData): Promise<FormState> {
+  const me = await requireStudent();
+  const r = await attempt("", async () => joinGroup(await getDb(), me.id, toId(form.get("group_id"))));
+  revalidatePath("/classes/[id]", "page");
+  return "state" in r ? r.state : {};
+}
+
+export async function leaveGroupAction(_: FormState, form: FormData): Promise<FormState> {
+  const me = await requireStudent();
+  await leaveGroup(await getDb(), me.id, toId(form.get("group_id")));
+  revalidatePath("/classes/[id]", "page");
+  return {};
+}
+
+export async function openChatAction(_: FormState, form: FormData): Promise<FormState> {
+  const me = await requireStudent();
+  const id = toId(form.get("id"));
+  const open = { class: openClassChat, group: openGroupChat, direct: openDirectChat }[text(form, "kind")];
+  if (!open) return { error: "That chat doesn't exist." };
+  const r = await attempt("", async () => open(await getDb(), me.id, id));
+  if ("state" in r) return r.state;
+  redirect(`/messages/${r.ok}`);
+}
