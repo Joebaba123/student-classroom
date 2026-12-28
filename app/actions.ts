@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { isTeacherCode, register, signIn, type Role } from "@/lib/accounts";
+import { register, signIn, type Role } from "@/lib/accounts";
 import { createGroup, joinClass, joinGroup, leaveGroup } from "@/lib/classes";
 import { getDb } from "@/lib/db";
 import { UserError } from "@/lib/errors";
@@ -38,12 +38,7 @@ const roleIn = (form: FormData): Role => (text(form, "role") === "teacher" ? "te
 
 export async function signUpAction(_: FormState, form: FormData): Promise<FormState> {
   const name = text(form, "name");
-  const role = roleIn(form);
-  const r = await attempt(name, async () => {
-    if (role === "teacher" && !isTeacherCode(text(form, "teacher_code")))
-      throw new UserError("That isn't the school's teacher code. Ask your school for it.");
-    return register(await getDb(), name, text(form, "password"), role);
-  });
+  const r = await attempt(name, async () => register(await getDb(), name, text(form, "password"), roleIn(form)));
   if ("state" in r) return r.state;
   await startSession(r.ok.id);
   redirect("/welcome");

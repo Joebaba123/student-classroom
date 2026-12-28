@@ -38,7 +38,7 @@ export default async function Entrance({ params }: Props) {
         <h1>{teacher ? "Your class, on one code." : "Your classes, on one ID."}</h1>
         <p className="lead">
           {teacher
-            ? "Create a class, share its code, and keep up with your students. You need the teacher code from your school."
+            ? "Create a class, share its code, and keep up with your students."
             : "Get a student ID, join a class with the code from your teacher, and work with your group."}
         </p>
         <div className="row">

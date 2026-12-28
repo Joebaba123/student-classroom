@@ -3,15 +3,9 @@ import { expect, test } from "@playwright/test";
 test("a teacher shares a code, sees the student, messages them, and removes them", async ({ page, browser }) => {
   page.on("dialog", (d) => d.accept());
   await page.goto("/teacher/signup");
-  const signUp = async (code: string) => {
-    await page.getByLabel("Made-up name").fill("Ms. Fern Sampleton");
-    await page.getByLabel("School teacher code").fill(code);
-    await page.getByLabel("Password").fill("made-up-pass");
-    await page.getByRole("button", { name: "Get my ID" }).click();
-  };
-  await signUp("just-for-fun-123");
-  await expect(page.getByText("isn't the school's teacher code")).toBeVisible();
-  await signUp("local teacher");
+  await page.getByLabel("Made-up name").fill("Ms. Fern Sampleton");
+  await page.getByLabel("Password").fill("made-up-pass");
+  await page.getByRole("button", { name: "Get my ID" }).click();
   await expect(page.getByTestId("student-no")).toHaveText(/^TC-\w{6}$/);
   await page.getByRole("link", { name: "Go to my dashboard" }).click();
   await page.getByLabel("New class name").fill("Fake Botany");
@@ -68,7 +62,6 @@ test("a teacher makes and deletes groups; opening the other side's link explains
   page.on("dialog", (d) => d.accept());
   await page.goto("/teacher/signup");
   await page.getByLabel("Made-up name").fill("Mr. Moss Placeholder");
-  await page.getByLabel("School teacher code").fill("LOCAL-TEACHER");
   await page.getByLabel("Password").fill("made-up-pass");
   await page.getByRole("button", { name: "Get my ID" }).click();
   await page.getByRole("link", { name: "Go to my dashboard" }).click();

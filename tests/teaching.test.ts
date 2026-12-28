@@ -1,5 +1,5 @@
-import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
-import { isTeacherCode, register, signIn } from "../lib/accounts";
+import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
+import { register, signIn } from "../lib/accounts";
 import { createGroup, getClass, joinClass, joinGroup, listClasses } from "../lib/classes";
 import type { Db } from "../lib/db";
 import { listConversations, openClassChat, openDirectChat, openGroupChat, readMessages, sendMessage } from "../lib/messages";
@@ -25,19 +25,6 @@ test("teachers get their own kind of ID and can sign in with it", async () => {
   expect((await signIn(db, t.student_no.toLowerCase().replace("-", " "), "password1", "teacher")).role).toBe("teacher");
   await expect(signIn(db, t.student_no, "password1")).rejects.toThrow("That's a teacher ID");
   await expect(signIn(db, "SC-AAAA22", "password1", "teacher")).rejects.toThrow("That's a student ID");
-});
-
-test("only the school's own code makes a teacher", () => {
-  vi.stubEnv("DATABASE_URL", "postgres://made-up");
-  vi.stubEnv("TEACHER_CODE", "FAKE-CODE-2345");
-  expect(isTeacherCode(" fake code 2345 ")).toBe(true);
-  for (const wrong of ["", "FAKE-CODE-2346", "LOCAL-TEACHER"]) expect(isTeacherCode(wrong)).toBe(false);
-  // Online, a missing or short code means nobody gets in, not everybody.
-  for (const unsafe of [undefined, "", "SHORT"]) {
-    vi.stubEnv("TEACHER_CODE", unsafe);
-    for (const guess of ["", "SHORT", "LOCAL-TEACHER"]) expect(isTeacherCode(guess)).toBe(false);
-  }
-  vi.unstubAllEnvs();
 });
 
 test("a new class has a code that lets students in, and lists them", async () => {

@@ -29,17 +29,6 @@ export function normalizeStudentNo(input: string, role: Role = "student"): strin
   return s.length === 8 && /^[ST]C/.test(s) ? `${s.slice(0, 2)}-${s.slice(2)}` : `${PREFIX[role]}-${s}`;
 }
 
-// The embedded database is only ever on a developer's own computer.
-const LOCAL_TEACHER_CODE = "LOCAL-TEACHER";
-
-/** Whether this is the code the school gives its teachers. With none set, nobody can become a teacher. */
-export function isTeacherCode(input: string): boolean {
-  const clean = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]/g, "");
-  const expected = clean(process.env.TEACHER_CODE ?? (process.env.DATABASE_URL ? "" : LOCAL_TEACHER_CODE));
-  const digest = (s: string) => createHash("sha256").update(s).digest();
-  return expected.length >= 12 && timingSafeEqual(digest(clean(input)), digest(expected));
-}
-
 const derive = (password: string, salt: Buffer) =>
   new Promise<Buffer>((resolve, reject) =>
     scrypt(password, salt, 32, (e, key) => (e ? reject(e) : resolve(key))),
