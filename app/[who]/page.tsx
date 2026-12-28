@@ -3,13 +3,14 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { signOutAction } from "@/app/actions";
 import { IdCard } from "@/components/shell";
-import { roleFromPath } from "@/lib/roles";
+import { ENTRANCES, roleFromPath } from "@/lib/roles";
 import { currentStudent } from "@/lib/session";
 
 type Props = { params: Promise<{ who: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  return { title: (await params).who === "teacher" ? "For teachers" : "For students" };
+  const role = roleFromPath((await params).who);
+  return { title: role && ENTRANCES[role].label };
 }
 
 export default async function Entrance({ params }: Props) {
@@ -30,24 +31,20 @@ export default async function Entrance({ params }: Props) {
         <p><Link href="/dashboard">Go back to my dashboard</Link></p>
       </main>
     );
-  const teacher = role === "teacher";
+  const entrance = ENTRANCES[role];
   return (
     <main className="landing">
       <div>
-        <p><span className="mark lone">{teacher ? "For teachers" : "For students"}</span></p>
-        <h1>{teacher ? "Your class, on one code." : "Your classes, on one ID."}</h1>
-        <p className="lead">
-          {teacher
-            ? "Create a class, share its code, and keep up with your students."
-            : "Get a student ID, join a class with the code from your teacher, and work with your group."}
-        </p>
+        <p><span className="mark lone">{entrance.label}</span></p>
+        <h1>{entrance.title}</h1>
+        <p className="lead">{entrance.lead}</p>
         <div className="row">
           <Link href={`/${role}/signup`} className="button">Get a {role} ID</Link>
           <Link href={`/${role}/signin`} className="button quiet">Sign in</Link>
         </div>
         <p className="note">This is a test version. Please use a made-up name.</p>
       </div>
-      <IdCard name="Your name here" no={teacher ? "TC-······" : "SC-······"} role={role} />
+      <IdCard name="Your name here" no={`${entrance.prefix}-······`} role={role} />
     </main>
   );
 }

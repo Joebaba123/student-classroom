@@ -23,8 +23,8 @@ test("teachers get their own kind of ID and can sign in with it", async () => {
   const t = await register(db, "Ms. Fake", "password1", "teacher");
   expect(t.student_no).toMatch(/^TC-\w{6}$/);
   expect((await signIn(db, t.student_no.toLowerCase().replace("-", " "), "password1", "teacher")).role).toBe("teacher");
-  await expect(signIn(db, t.student_no, "password1")).rejects.toThrow("That's a teacher ID");
-  await expect(signIn(db, "SC-AAAA22", "password1", "teacher")).rejects.toThrow("That's a student ID");
+  await expect(signIn(db, t.student_no, "password1")).rejects.toThrow("isn't a student ID");
+  await expect(signIn(db, "SC-AAAA22", "password1", "teacher")).rejects.toThrow("isn't a teacher ID");
 });
 
 test("a new class has a code that lets students in, and lists them", async () => {

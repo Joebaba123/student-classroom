@@ -2,13 +2,14 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { register, signIn, type Role } from "@/lib/accounts";
+import { isPrincipalCode, register, signIn, type Role } from "@/lib/accounts";
 import { createGroup, joinClass, joinGroup, leaveGroup } from "@/lib/classes";
 import { getDb } from "@/lib/db";
 import { UserError } from "@/lib/errors";
 import { openClassChat, openDirectChat, openGroupChat } from "@/lib/messages";
 import { toId } from "@/lib/params";
 import { roleFromPath } from "@/lib/roles";
+import { deleteAccount, deleteClass } from "@/lib/supervising";
 import { allowBack, changeCode, createClass, createClassGroup, deleteClassChat, deleteGroup, removeStudent, setGroup } from "@/lib/teaching";
 import { currentStudent, requireStudent, startSession, stopSession } from "@/lib/session";
 
@@ -34,11 +35,16 @@ async function attempt<T>(value: string, fn: () => Promise<T>): Promise<{ ok: T 
   }
 }
 
-const roleIn = (form: FormData): Role => (text(form, "role") === "teacher" ? "teacher" : "student");
+const roleIn = (form: FormData): Role => roleFromPath(text(form, "role")) ?? "student";
 
 export async function signUpAction(_: FormState, form: FormData): Promise<FormState> {
   const name = text(form, "name");
-  const r = await attempt(name, async () => register(await getDb(), name, text(form, "password"), roleIn(form)));
+  const role = roleIn(form);
+  const r = await attempt(name, async () => {
+    if (role === "principal" && !isPrincipalCode(text(form, "principal_code")))
+      throw new UserError("That isn't the principal code.");
+    return register(await getDb(), name, text(form, "password"), role);
+  });
   if ("state" in r) return r.state;
   await startSession(r.ok.id);
   redirect("/welcome");
@@ -139,5 +145,21 @@ export async function manageClassAction(_: FormState, form: FormData): Promise<F
     }
   });
   revalidatePath(`/classes/${classId}`);
+  return "state" in r ? r.state : {};
+}
+
+/** The principal's deletions. lib/supervising.ts checks that they are the principal. */
+export async function superviseAction(_: FormState, form: FormData): Promise<FormState> {
+  const me = await requireStudent();
+  const id = toId(form.get("id"));
+  const r = await attempt("", async () => {
+    const db = await getDb();
+    switch (text(form, "change")) {
+      case "delete-account": return deleteAccount(db, me.id, id);
+      case "delete-class": return deleteClass(db, me.id, id);
+      default: throw new UserError("That isn't something you can change.");
+    }
+  });
+  revalidatePath("/dashboard");
   return "state" in r ? r.state : {};
 }

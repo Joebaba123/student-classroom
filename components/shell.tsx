@@ -12,12 +12,16 @@ export async function Shell({ children }: { children: ReactNode }) {
   return (
     <>
       <header className="topbar">
-        <Link href="/dashboard" className="brand">Student Classroom{me.role === "teacher" && <span className="mark">Teacher</span>}</Link>
+        <Link href="/dashboard" className="brand">Student Classroom{me.role !== "student" && <span className="mark">{me.role === "teacher" ? "Teacher" : "Principal"}</span>}</Link>
         <nav>
-          <Link href="/dashboard">Classes</Link>
-          <Link href="/messages">
-            Messages{unread > 0 && <span className="badge" aria-label={`${unread} unread`}>{unread}</span>}
-          </Link>
+          {me.role !== "principal" && (
+            <>
+              <Link href="/dashboard">Classes</Link>
+              <Link href="/messages">
+                Messages{unread > 0 && <span className="badge" aria-label={`${unread} unread`}>{unread}</span>}
+              </Link>
+            </>
+          )}
           <form action={signOutAction}><button className="linkish">Sign out</button></form>
         </nav>
       </header>
@@ -27,7 +31,7 @@ export async function Shell({ children }: { children: ReactNode }) {
 }
 
 export function IdCard({ name, no, role = "student" }: { name: string; no: string; role?: Role }) {
-  const label = role === "teacher" ? "Teacher ID" : "Student ID";
+  const label = `${role[0].toUpperCase()}${role.slice(1)} ID`;
   return (
     <section className="idcard" aria-label={label}>
       <p className="idcard-head">{label}</p>

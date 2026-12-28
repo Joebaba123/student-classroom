@@ -1,10 +1,11 @@
 import { createHash, randomBytes, randomInt, scrypt, timingSafeEqual } from "node:crypto";
 import type { Db } from "./db";
 import { UserError } from "./errors";
+import { ENTRANCES } from "./roles";
 
-export type Role = "student" | "teacher";
+export type Role = "student" | "teacher" | "principal";
 
-/** Anyone with an account. Teachers differ only by role. */
+/** Anyone with an account. Teachers and principals differ only by role. */
 export interface Student {
   id: number;
   role: Role;
@@ -21,12 +22,21 @@ export function randomCode(length: number): string {
   return Array.from({ length }, () => ALPHABET[randomInt(ALPHABET.length)]).join("");
 }
 
-const PREFIX = { student: "SC", teacher: "TC" } as const;
-
 /** Accepts "sc 7k3m9q", "7K3M9Q" and similar. Without a prefix, `role` decides it. */
 export function normalizeStudentNo(input: string, role: Role = "student"): string {
   const s = input.toUpperCase().replace(/[^A-Z0-9]/g, "");
-  return s.length === 8 && /^[ST]C/.test(s) ? `${s.slice(0, 2)}-${s.slice(2)}` : `${PREFIX[role]}-${s}`;
+  return s.length === 8 && /^(SC|TC|PR)/.test(s) ? `${s.slice(0, 2)}-${s.slice(2)}` : `${ENTRANCES[role].prefix}-${s}`;
+}
+
+// The embedded database is only ever on a developer's own computer.
+const LOCAL_PRINCIPAL_CODE = "LOCAL-PRINCIPAL";
+
+/** Whether this is the private code for becoming a principal. With none set, nobody can. */
+export function isPrincipalCode(input: string): boolean {
+  const clean = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]/g, "");
+  const expected = clean(process.env.PRINCIPAL_CODE ?? (process.env.DATABASE_URL ? "" : LOCAL_PRINCIPAL_CODE));
+  const digest = (s: string) => createHash("sha256").update(s).digest();
+  return expected.length >= 12 && timingSafeEqual(digest(clean(input)), digest(expected));
 }
 
 const derive = (password: string, salt: Buffer) =>
@@ -58,7 +68,7 @@ export async function register(db: Db, rawName: string, password: string, role: 
     const [student] = await db.query<Student>(
       `insert into students (student_no, name, password_hash, role) values ($1, $2, $3, $4)
        on conflict (student_no) do nothing returning id, student_no, name, role`,
-      [`${PREFIX[role]}-${randomCode(6)}`, name, hash, role],
+      [`${ENTRANCES[role].prefix}-${randomCode(6)}`, name, hash, role],
     );
     if (student) return student;
   }
@@ -67,12 +77,7 @@ export async function register(db: Db, rawName: string, password: string, role: 
 
 export async function signIn(db: Db, typedNo: string, password: string, role: Role = "student"): Promise<Student> {
   const studentNo = normalizeStudentNo(typedNo, role);
-  if (!studentNo.startsWith(PREFIX[role]))
-    throw new UserError(
-      role === "student"
-        ? "That's a teacher ID. Teachers sign in at /teacher."
-        : "That's a student ID. Students sign in at /student.",
-    );
+  if (!studentNo.startsWith(ENTRANCES[role].prefix)) throw new UserError(`That isn't a ${role} ID. Use the link for your own kind of ID.`);
   const [row] = await db.query<Student & { password_hash: string; locked: boolean }>(
     `select id, student_no, name, role, password_hash, coalesce(locked_until > now(), false) as locked
      from students where student_no = $1`,

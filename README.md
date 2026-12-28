@@ -11,7 +11,7 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:3000. Students start at `/student` and teachers at `/teacher`. A student can join one of these made-up classes: `MATH-7K2`, `SCI-4QX`, `ENG-9TB`, `ICT-3HV`.
+Open http://localhost:3000. Students start at `/student`, teachers at `/teacher` and the principal at `/principal`. The principal code on your own computer is `LOCAL-PRINCIPAL`. A student can join one of these made-up classes: `MATH-7K2`, `SCI-4QX`, `ENG-9TB`, `ICT-3HV`.
 
 All data is made up. Please keep it that way.
 
