@@ -16,22 +16,21 @@ jobs:
     needs: tests
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    environment: { name: staging, url: "${{ vars.APP_URL }}" }
+    environment: { name: staging, url: "${{ steps.deploy.outputs.url }}" }
     concurrency: { group: live-staging }
-    env: &deploy_env
+    env:
+      SITE: staging
       VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-      VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
-      VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
-      DATABASE_CA_CERT: ${{ secrets.DATABASE_CA_CERT }}
-      APP_URL: ${{ vars.APP_URL }}
       APP_VERSION: ${{ github.sha }}
     steps: &deploy_steps
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with: { node-version: 24, cache: npm }
       - run: npm ci
-      - run: bash scripts/deploy.sh
+      - run: node scripts/vercel-project.mjs setup
+      - id: deploy
+        run: bash scripts/deploy.sh
 
   # Without a required reviewer, GitHub would run the production job unasked.
   # This stops the release if that setting is ever missing.
@@ -53,7 +52,11 @@ jobs:
     needs: approval-is-on
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    environment: { name: production, url: "${{ vars.APP_URL }}" }
+    environment: { name: production, url: "${{ steps.deploy.outputs.url }}" }
     concurrency: { group: live-production }
-    env: *deploy_env
+    env:
+      SITE: production
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      APP_VERSION: ${{ github.sha }}
     steps: *deploy_steps

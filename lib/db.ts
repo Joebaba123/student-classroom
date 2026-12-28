@@ -14,12 +14,10 @@ export interface Db extends Queryable {
 }
 
 export function openPostgres(url: string): Db {
-  const ca = process.env.DATABASE_CA_CERT;
   const pool = new pg.Pool({
     connectionString: url,
     max: 5,
     connectionTimeoutMillis: 10_000,
-    ...(ca ? { ssl: { ca } } : {}),
   });
   // Without a listener, a dropped idle connection would crash the process.
   pool.on("error", (e) => console.error("Idle database connection failed:", e.message));
