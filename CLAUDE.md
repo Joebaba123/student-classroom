@@ -8,6 +8,7 @@ Teachers create classes and share the code. Students get an ID, join by code, fo
 - Never edit a migration that has been merged. Add the next numbered file in `db/migrations/`.
 - Migrations must work with the previous version of the app, because a rollback restores code and not data. Add first; remove in a later release.
 - Every new table needs `enable row level security`, or Supabase exposes it publicly.
+- Students enter at `/student`, teachers at `/teacher`. Getting a teacher ID needs the `TEACHER_CODE` secret; never write the real one in the repo.
 - Teachers are rows in `students` with `role = 'teacher'`. They manage only classes whose `teacher_id` is theirs.
 - Check membership in `lib/`, not in pages. `VISIBLE` in `lib/messages.ts` decides who can see a chat.
 

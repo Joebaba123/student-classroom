@@ -2,14 +2,14 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { register, signIn } from "@/lib/accounts";
+import { isTeacherCode, register, signIn, type Role } from "@/lib/accounts";
 import { createGroup, joinClass, joinGroup, leaveGroup } from "@/lib/classes";
 import { getDb } from "@/lib/db";
 import { UserError } from "@/lib/errors";
 import { openClassChat, openDirectChat, openGroupChat } from "@/lib/messages";
 import { toId } from "@/lib/params";
 import { allowBack, changeCode, createClass, removeStudent } from "@/lib/teaching";
-import { requireStudent, startSession, stopSession } from "@/lib/session";
+import { currentStudent, requireStudent, startSession, stopSession } from "@/lib/session";
 
 export interface FormState {
   error?: string;
@@ -33,11 +33,16 @@ async function attempt<T>(value: string, fn: () => Promise<T>): Promise<{ ok: T 
   }
 }
 
+const roleIn = (form: FormData): Role => (text(form, "role") === "teacher" ? "teacher" : "student");
+
 export async function signUpAction(_: FormState, form: FormData): Promise<FormState> {
   const name = text(form, "name");
-  const r = await attempt(name, async () =>
-    register(await getDb(), name, text(form, "password"), text(form, "role") === "teacher" ? "teacher" : "student"),
-  );
+  const role = roleIn(form);
+  const r = await attempt(name, async () => {
+    if (role === "teacher" && !isTeacherCode(text(form, "teacher_code")))
+      throw new UserError("That isn't the school's teacher code. Ask your school for it.");
+    return register(await getDb(), name, text(form, "password"), role);
+  });
   if ("state" in r) return r.state;
   await startSession(r.ok.id);
   redirect("/welcome");
@@ -45,15 +50,16 @@ export async function signUpAction(_: FormState, form: FormData): Promise<FormSt
 
 export async function signInAction(_: FormState, form: FormData): Promise<FormState> {
   const no = text(form, "student_no");
-  const r = await attempt(no, async () => signIn(await getDb(), no, text(form, "password")));
+  const r = await attempt(no, async () => signIn(await getDb(), no, text(form, "password"), roleIn(form)));
   if ("state" in r) return r.state;
   await startSession(r.ok.id);
   redirect("/dashboard");
 }
 
 export async function signOutAction(): Promise<void> {
+  const me = await currentStudent();
   await stopSession();
-  redirect("/");
+  redirect(me?.role === "teacher" ? "/teacher" : "/student");
 }
 
 export async function joinClassAction(_: FormState, form: FormData): Promise<FormState> {

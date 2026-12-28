@@ -13,7 +13,7 @@ export function FieldForm(props: {
   hint?: string;
   submit: string;
   hidden?: Record<string, string | number>;
-  extra?: { name: string; label: string; placeholder?: string; maxLength?: number };
+  extra?: { name: string; label: string; placeholder?: string; maxLength?: number; required?: boolean };
   password?: "new-password" | "current-password";
   inputProps?: React.InputHTMLAttributes<HTMLInputElement>;
 }) {
@@ -31,7 +31,7 @@ export function FieldForm(props: {
         <div className="field">
           <label htmlFor={`${id}-extra`}>{props.extra.label}</label>
           <input id={`${id}-extra`} name={props.extra.name} defaultValue={state.extra} autoComplete="off"
-            placeholder={props.extra.placeholder} maxLength={props.extra.maxLength} />
+            placeholder={props.extra.placeholder} maxLength={props.extra.maxLength} required={props.extra.required} />
         </div>
       )}
       {props.password && (

@@ -12,7 +12,7 @@ export async function Shell({ children }: { children: ReactNode }) {
   return (
     <>
       <header className="topbar">
-        <Link href="/dashboard" className="brand">Student Classroom</Link>
+        <Link href="/dashboard" className="brand">Student Classroom{me.role === "teacher" && <span className="mark">Teacher</span>}</Link>
         <nav>
           <Link href="/dashboard">Classes</Link>
           <Link href="/messages">
