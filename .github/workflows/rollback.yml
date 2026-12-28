@@ -33,5 +33,8 @@ jobs:
           # The broken version may not answer, so an unknown version is allowed here.
           before=$(curl -s --max-time 15 "$APP_URL/api/health" | jq -r '.version // empty' || true)
           echo "Live before: ${before:-unknown}"
-          npx --yes vercel@69 rollback --yes --timeout 3m --token="$VERCEL_TOKEN"
+          # Without an id, "vercel rollback" only reports its status.
+          previous=$(node scripts/vercel-project.mjs previous)
+          echo "Going back to $previous"
+          npx --yes vercel@69 rollback "$previous" --yes --timeout 3m --token="$VERCEL_TOKEN"
           REJECT_VERSION="${before:-unknown}" node scripts/check-live.mjs

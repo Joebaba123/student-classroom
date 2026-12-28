@@ -2,6 +2,7 @@
 //   setup  creates the project if needed, and gives it the DATABASE_URL
 //   find   only looks the project up
 //   url    prints the project's live address
+//   previous  prints the id of the version that was live before this one
 // setup and find pass the ids to later GitHub Actions steps.
 import { appendFileSync } from "node:fs";
 
@@ -14,7 +15,8 @@ function stop(message) {
 }
 if (!VERCEL_TOKEN) stop("The VERCEL_TOKEN secret is missing.");
 if (!["staging", "production"].includes(SITE)) stop("SITE must be staging or production.");
-if (!["setup", "find", "url"].includes(command)) stop("Use: vercel-project.mjs setup | find | url");
+if (!["setup", "find", "url", "previous"].includes(command))
+  stop("Use: vercel-project.mjs setup | find | url | previous");
 
 async function api(method, path, body) {
   const res = await fetch(`https://api.vercel.com${path}`, {
@@ -52,6 +54,17 @@ if (command === "url") {
   const live = domains.find((d) => d.verified && !d.redirect && !d.gitBranch);
   if (!live) stop(`${name} has no live address yet.`);
   console.log(`https://${live.name}`);
+} else if (command === "previous") {
+  const { deployments = [] } =
+    (await api("GET", `/v7/deployments?projectId=${project.id}&target=production&limit=50&${team}`)) ?? {};
+  const current = deployments.find((d) => d.uid === project.targets?.production?.id);
+  if (!current) stop("Can't tell which version is live now.");
+  // PROMOTED means it was live at some point. Uploads that never went live don't count.
+  const [previous] = deployments
+    .filter((d) => d.created < current.created && d.readyState === "READY" && d.readySubstate === "PROMOTED")
+    .sort((a, b) => b.created - a.created);
+  if (!previous) stop("There is no earlier version to go back to.");
+  console.log(previous.uid);
 } else {
   if (command === "setup") {
     if (!DATABASE_URL) stop("The DATABASE_URL secret is missing.");
