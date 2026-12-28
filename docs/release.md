@@ -25,9 +25,9 @@ Practice on staging before the first production release, and after any change to
 ## One-time setup
 
 1. **GitHub**: a public repository. On the free plan, required reviewers don't work in private ones, and Deploy refuses to continue without a reviewer.
-2. **Databases**: two separate Postgres databases, one per site.
-3. **Vercel**: two projects, one per site, not connected to Git (GitHub Actions deploys them). In each, set `DATABASE_URL` for Production as a sensitive variable.
-4. **GitHub > Settings > Environments**: create `staging` and `production`. Allow only the `main` branch in both. In `production`, add a required reviewer. In each, set:
-   - Secrets: `VERCEL_TOKEN`, `DATABASE_URL`, and `DATABASE_CA_CERT` if the database needs it (also set it in Vercel)
-   - Variables: `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`, `APP_URL`
+2. **Databases**: two separate Neon projects, one per site.
+3. **Vercel**: a token limited to one team. Deploy creates the two projects, `student-classroom-staging` and `student-classroom-production`, and gives each its `DATABASE_URL`.
+4. **GitHub > Settings > Environments**: create `staging` and `production`. Allow only the `main` branch in both. In `production`, add a required reviewer. In each, set the secrets `VERCEL_TOKEN` and that site's own `DATABASE_URL`.
 5. **GitHub > Settings > Rules**: on `main`, require a pull request and the checks `Types and core tests` and `Browser tests`.
+
+The Vercel token expires. When it does, create a new one and replace it in both environments.
