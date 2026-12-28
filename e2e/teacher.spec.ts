@@ -64,7 +64,7 @@ test("the student and teacher links stay separate", async ({ page }) => {
   await expect(page.getByText("We can't find that page")).toBeVisible();
 });
 
-test("a teacher deletes a group chat; opening the other side's link explains itself", async ({ page, browser }) => {
+test("a teacher makes and deletes groups; opening the other side's link explains itself", async ({ page, browser }) => {
   page.on("dialog", (d) => d.accept());
   await page.goto("/teacher/signup");
   await page.getByLabel("Made-up name").fill("Mr. Moss Placeholder");
@@ -93,11 +93,18 @@ test("a teacher deletes a group chat; opening the other side's link explains its
 
   await page.reload();
   const group = page.getByRole("listitem", { name: "Team Bato" });
-  await expect(group).toContainText("1 member · 1 message");
-  await group.getByRole("button", { name: "Delete chat" }).click();
-  await expect(group).toContainText("1 member · 0 messages");
-  await student.reload();
-  await expect(student.getByText("No messages yet")).toBeVisible();
+  await expect(group).toContainText("1 of 5 places taken · 1 message");
+  await page.getByLabel("New group name").fill("Project Group");
+  await page.getByLabel("Most students").fill("3");
+  await page.getByRole("button", { name: "Create group" }).click();
+  const project = page.getByRole("listitem", { name: "Project Group" });
+  await expect(project).toContainText("0 of 3 places taken");
+  await page.getByLabel("Group for Pebble Testerly").selectOption("Project Group");
+  await expect(project).toContainText("Pebble Testerly");
+  await group.getByRole("button", { name: "Delete group" }).click();
+  await expect(group).toHaveCount(0);
+  await student.goto("/dashboard");
+  await expect(student.getByText("Project Group")).toBeVisible();
 
   await student.goto("/teacher");
   await expect(student.getByText("You're signed in as a student")).toBeVisible();

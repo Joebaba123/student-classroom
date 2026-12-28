@@ -9,7 +9,7 @@ import { UserError } from "@/lib/errors";
 import { openClassChat, openDirectChat, openGroupChat } from "@/lib/messages";
 import { toId } from "@/lib/params";
 import { roleFromPath } from "@/lib/roles";
-import { allowBack, changeCode, createClass, deleteChat, removeStudent } from "@/lib/teaching";
+import { allowBack, changeCode, createClass, createClassGroup, deleteClassChat, deleteGroup, removeStudent, setGroup } from "@/lib/teaching";
 import { currentStudent, requireStudent, startSession, stopSession } from "@/lib/session";
 
 export interface FormState {
@@ -115,6 +115,17 @@ export async function createClassAction(_: FormState, form: FormData): Promise<F
   redirect(`/classes/${r.ok}`);
 }
 
+export async function createClassGroupAction(_: FormState, form: FormData): Promise<FormState> {
+  const me = await requireStudent();
+  const classId = toId(form.get("class_id"));
+  const name = text(form, "name");
+  const size = text(form, "size");
+  const r = await attempt(name, async () => createClassGroup(await getDb(), me.id, classId, name, Number(size || 5)));
+  if ("state" in r) return { ...r.state, extra: size };
+  revalidatePath(`/classes/${classId}`);
+  return {};
+}
+
 /** The teacher's one-button changes to a class. lib/teaching.ts checks that they own it. */
 export async function manageClassAction(_: FormState, form: FormData): Promise<FormState> {
   const me = await requireStudent();
@@ -125,8 +136,9 @@ export async function manageClassAction(_: FormState, form: FormData): Promise<F
     switch (text(form, "change")) {
       case "remove": return removeStudent(db, me.id, classId, studentId);
       case "allow": return allowBack(db, me.id, classId, studentId);
-      case "delete-class-chat": return deleteChat(db, me.id, classId);
-      case "delete-group-chat": return deleteChat(db, me.id, classId, toId(form.get("group_id")));
+      case "delete-class-chat": return deleteClassChat(db, me.id, classId);
+      case "delete-group": return deleteGroup(db, me.id, classId, toId(form.get("group_id")));
+      case "set-group": return setGroup(db, me.id, classId, studentId, toId(form.get("group_id")));
       case "new-code": return changeCode(db, me.id, classId);
       default: throw new UserError("That isn't something you can change.");
     }

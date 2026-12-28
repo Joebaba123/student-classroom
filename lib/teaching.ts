@@ -13,12 +13,14 @@ export interface RosterEntry {
   id: number;
   name: string;
   student_no: string;
+  group_id: number | null;
   group_name: string | null;
 }
 
 export interface TaughtGroup {
   id: number;
   name: string;
+  max_members: number;
   members: number;
   messages: number;
 }
@@ -65,7 +67,7 @@ export async function getTaught(db: Db, teacherId: number, classId: number) {
   );
   const [roster, removed, groups] = await Promise.all([
     db.query<RosterEntry>(
-      `select s.id, s.name, s.student_no, g.name as group_name
+      `select s.id, s.name, s.student_no, g.id as group_id, g.name as group_name
        from enrollments e join students s on s.id = e.student_id
        left join group_members m on m.class_id = e.class_id and m.student_id = s.id
        left join groups g on g.id = m.group_id
@@ -79,7 +81,7 @@ export async function getTaught(db: Db, teacherId: number, classId: number) {
     ),
     // Teachers see how big a group's chat is, but not what it says.
     db.query<TaughtGroup>(
-      `select g.id, g.name, (select count(*)::int from group_members where group_id = g.id) as members,
+      `select g.id, g.name, g.max_members, (select count(*)::int from group_members where group_id = g.id) as members,
          (select count(*)::int from messages m join conversations v on v.id = m.conversation_id
           where v.group_id = g.id) as messages
        from groups g where g.class_id = $1 order by g.name`,
@@ -124,16 +126,63 @@ export async function changeCode(db: Db, teacherId: number, classId: number): Pr
   if (!changed.length) throw new UserError("You don't teach that class.");
 }
 
-/** Permanently deletes the messages in the class chat, or in one group's chat. The group itself stays. */
-export async function deleteChat(db: Db, teacherId: number, classId: number, groupId?: number): Promise<void> {
+/** Permanently deletes the messages in the class chat. */
+export async function deleteClassChat(db: Db, teacherId: number, classId: number): Promise<void> {
   await db.tx(async (q) => {
     await requireOwner(q, teacherId, classId);
-    if (groupId === undefined) {
-      await q.query("delete from messages where conversation_id in (select id from conversations where class_id = $1)", [classId]);
+    await q.query("delete from messages where conversation_id in (select id from conversations where class_id = $1)", [classId]);
+  });
+}
+
+/** Makes an empty group. Unlike a student who makes one, the teacher doesn't join it. */
+export async function createClassGroup(db: Db, teacherId: number, classId: number, rawName: string, size: number): Promise<void> {
+  const name = tidy(rawName);
+  if (!name || name.length > 40) throw new UserError("Enter a group name of 1 to 40 characters.");
+  if (!Number.isInteger(size) || size < 2 || size > 50) throw new UserError("A group can hold 2 to 50 students.");
+  await db.tx(async (q) => {
+    await requireOwner(q, teacherId, classId);
+    const made = await q.query(
+      "insert into groups (class_id, name, max_members) values ($1, $2, $3) on conflict do nothing returning id",
+      [classId, name, size],
+    );
+    if (!made.length) throw new UserError("This class already has a group with that name.");
+  });
+}
+
+/** Permanently deletes a group and its chat. Its members stay in the class. */
+export async function deleteGroup(db: Db, teacherId: number, classId: number, groupId: number): Promise<void> {
+  await db.tx(async (q) => {
+    await requireOwner(q, teacherId, classId);
+    const gone = await q.query("delete from groups where id = $1 and class_id = $2 returning id", [groupId, classId]);
+    if (!gone.length) throw new UserError("That group isn't in this class.");
+  });
+}
+
+/** Puts a student in a group, moving them out of any other. A groupId of 0 means no group. */
+export async function setGroup(db: Db, teacherId: number, classId: number, studentId: number, groupId: number): Promise<void> {
+  await db.tx(async (q) => {
+    await requireOwner(q, teacherId, classId);
+    const enrolled = await q.query("select 1 from enrollments where class_id = $1 and student_id = $2", [classId, studentId]);
+    if (!enrolled.length) throw new UserError("That student isn't in this class.");
+    if (!groupId) {
+      await q.query("delete from group_members where class_id = $1 and student_id = $2", [classId, studentId]);
       return;
     }
-    const group = await q.query("select 1 from groups where id = $1 and class_id = $2", [groupId, classId]);
-    if (!group.length) throw new UserError("That group isn't in this class.");
-    await q.query("delete from messages where conversation_id in (select id from conversations where group_id = $1)", [groupId]);
+    // The same lock that students' own joins take, so the group can't overfill.
+    const [group] = await q.query<{ max_members: number }>(
+      "select max_members from groups where id = $1 and class_id = $2 for update",
+      [groupId, classId],
+    );
+    if (!group) throw new UserError("That group isn't in this class.");
+    const [{ n }] = await q.query<{ n: number }>(
+      "select count(*)::int as n from group_members where group_id = $1 and student_id <> $2",
+      [groupId, studentId],
+    );
+    if (n >= group.max_members) throw new UserError("That group is full.");
+    await q.query(
+      `insert into group_members (class_id, student_id, group_id) values ($1, $2, $3)
+       on conflict (class_id, student_id) do update set group_id = excluded.group_id`,
+      [classId, studentId, groupId],
+    );
   });
 }
