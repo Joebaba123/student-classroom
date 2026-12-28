@@ -13,7 +13,7 @@ export const currentStudent = cache(async (): Promise<Student | undefined> => {
 });
 
 export async function requireStudent(): Promise<Student> {
-  return (await currentStudent()) ?? redirect("/signin");
+  return (await currentStudent()) ?? redirect("/student/signin");
 }
 
 export async function startSession(studentId: number): Promise<void> {

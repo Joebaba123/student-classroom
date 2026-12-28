@@ -21,10 +21,23 @@ export function randomCode(length: number): string {
   return Array.from({ length }, () => ALPHABET[randomInt(ALPHABET.length)]).join("");
 }
 
-/** Accepts "sc 7k3m9q", "7K3M9Q" and similar. Without a prefix, it's taken as a student's. */
-export function normalizeStudentNo(input: string): string {
+const PREFIX = { student: "SC", teacher: "TC" } as const;
+
+/** Accepts "sc 7k3m9q", "7K3M9Q" and similar. Without a prefix, `role` decides it. */
+export function normalizeStudentNo(input: string, role: Role = "student"): string {
   const s = input.toUpperCase().replace(/[^A-Z0-9]/g, "");
-  return s.length === 8 && /^[ST]C/.test(s) ? `${s.slice(0, 2)}-${s.slice(2)}` : `SC-${s}`;
+  return s.length === 8 && /^[ST]C/.test(s) ? `${s.slice(0, 2)}-${s.slice(2)}` : `${PREFIX[role]}-${s}`;
+}
+
+// The embedded database is only ever on a developer's own computer.
+const LOCAL_TEACHER_CODE = "LOCAL-TEACHER";
+
+/** Whether this is the code the school gives its teachers. With none set, nobody can become a teacher. */
+export function isTeacherCode(input: string): boolean {
+  const clean = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]/g, "");
+  const expected = clean(process.env.TEACHER_CODE ?? (process.env.DATABASE_URL ? "" : LOCAL_TEACHER_CODE));
+  const digest = (s: string) => createHash("sha256").update(s).digest();
+  return expected.length >= 12 && timingSafeEqual(digest(clean(input)), digest(expected));
 }
 
 const derive = (password: string, salt: Buffer) =>
@@ -56,18 +69,25 @@ export async function register(db: Db, rawName: string, password: string, role: 
     const [student] = await db.query<Student>(
       `insert into students (student_no, name, password_hash, role) values ($1, $2, $3, $4)
        on conflict (student_no) do nothing returning id, student_no, name, role`,
-      [`${role === "teacher" ? "TC" : "SC"}-${randomCode(6)}`, name, hash, role],
+      [`${PREFIX[role]}-${randomCode(6)}`, name, hash, role],
     );
     if (student) return student;
   }
   throw new Error("Could not find an unused ID.");
 }
 
-export async function signIn(db: Db, studentNo: string, password: string): Promise<Student> {
+export async function signIn(db: Db, typedNo: string, password: string, role: Role = "student"): Promise<Student> {
+  const studentNo = normalizeStudentNo(typedNo, role);
+  if (!studentNo.startsWith(PREFIX[role]))
+    throw new UserError(
+      role === "student"
+        ? "That's a teacher ID. Teachers sign in at /teacher."
+        : "That's a student ID. Students sign in at /student.",
+    );
   const [row] = await db.query<Student & { password_hash: string; locked: boolean }>(
     `select id, student_no, name, role, password_hash, coalesce(locked_until > now(), false) as locked
      from students where student_no = $1`,
-    [normalizeStudentNo(studentNo)],
+    [studentNo],
   );
   const ok = await passwordMatches(password.slice(0, 128), row?.password_hash ?? "!");
   if (row?.locked) throw new UserError("Too many wrong passwords. Try again in 15 minutes.");

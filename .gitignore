@@ -4,6 +4,7 @@ node_modules/
 .vercel/
 .env*
 !.env.example
+TEACHER-CODES.txt
 test-results/
 playwright-report/
 next-env.d.ts

@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 async function getId(page: Page, name: string): Promise<string> {
-  await page.goto("/signup");
+  await page.goto("/student/signup");
   await page.getByLabel("Made-up name").fill(name);
   await page.getByLabel("Password").fill("made-up-pass");
   await page.getByRole("button", { name: "Get my ID" }).click();
@@ -31,7 +31,7 @@ test("get an ID, join a class, see it on the dashboard, sign back in", async ({ 
   await expect(page.getByRole("link", { name: "Get a student ID" })).toBeVisible();
   await page.goto("/dashboard");
   await expect(page).toHaveURL(/signin/);
-  await page.getByLabel("Student or teacher ID").fill(no.toLowerCase());
+  await page.getByLabel("Student ID").fill(no.toLowerCase());
   await page.getByLabel("Password").fill("made-up-pass");
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page.getByRole("link", { name: "General Mathematics" })).toBeVisible();
