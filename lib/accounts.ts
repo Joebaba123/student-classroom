@@ -1,16 +1,24 @@
 import { createHash, randomBytes, randomInt, scrypt, timingSafeEqual } from "node:crypto";
-import type { Db } from "./db";
+import type { Db, Queryable } from "./db";
 import { UserError } from "./errors";
 import { ENTRANCES } from "./roles";
 
-export type Role = "student" | "teacher" | "principal";
+export type Role = "student" | "teacher" | "principal" | "admin";
 
-/** Anyone with an account. Teachers and principals differ only by role. */
+/** Anyone with an account. The kinds differ only by role. Only the super admin has no school. */
 export interface Student {
   id: number;
   role: Role;
   student_no: string;
   name: string;
+  school_id: number | null;
+}
+/** The person using the site now. */
+export interface Me extends Student {
+  school: string | null;
+  school_slug: string | null;
+  /** Whether their last visit was recorded a while ago. */
+  stale: boolean;
 }
 
 export const SESSION_DAYS = 14;
@@ -25,16 +33,16 @@ export function randomCode(length: number): string {
 /** Accepts "sc 7k3m9q", "7K3M9Q" and similar. Without a prefix, `role` decides it. */
 export function normalizeStudentNo(input: string, role: Role = "student"): string {
   const s = input.toUpperCase().replace(/[^A-Z0-9]/g, "");
-  return s.length === 8 && /^(SC|TC|PR)/.test(s) ? `${s.slice(0, 2)}-${s.slice(2)}` : `${ENTRANCES[role].prefix}-${s}`;
+  return s.length === 8 && /^(SC|TC|PR|AD)/.test(s) ? `${s.slice(0, 2)}-${s.slice(2)}` : `${ENTRANCES[role].prefix}-${s}`;
 }
 
 // The embedded database is only ever on a developer's own computer.
-const LOCAL_PRINCIPAL_CODE = "LOCAL-PRINCIPAL";
+const LOCAL_ADMIN_CODE = "LOCAL-SUPER-ADMIN";
 
-/** Whether this is the private code for becoming a principal. With none set, nobody can. */
-export function isPrincipalCode(input: string): boolean {
+/** Whether this is the private code for becoming the super admin. With none set, nobody can. */
+export function isAdminCode(input: string): boolean {
   const clean = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]/g, "");
-  const expected = clean(process.env.PRINCIPAL_CODE ?? (process.env.DATABASE_URL ? "" : LOCAL_PRINCIPAL_CODE));
+  const expected = clean(process.env.ADMIN_CODE ?? (process.env.DATABASE_URL ? "" : LOCAL_ADMIN_CODE));
   const digest = (s: string) => createHash("sha256").update(s).digest();
   return expected.length >= 12 && timingSafeEqual(digest(clean(input)), digest(expected));
 }
@@ -58,7 +66,8 @@ async function passwordMatches(password: string, stored: string): Promise<boolea
   return expected.length === actual.length && timingSafeEqual(expected, actual);
 }
 
-export async function register(db: Db, rawName: string, password: string, role: Role = "student"): Promise<Student> {
+/** Creates an account. lib/schools.ts checks first whether the person may have it. */
+export async function register(db: Queryable, rawName: string, password: string, role: Role, schoolId: number | null): Promise<Student> {
   const name = rawName.trim().replace(/\s+/g, " ");
   if (!name || name.length > 60) throw new UserError("Enter a name of 1 to 60 characters.");
   if (password.length < 8 || password.length > 128)
@@ -66,20 +75,20 @@ export async function register(db: Db, rawName: string, password: string, role: 
   const hash = await hashPassword(password);
   for (let attempt = 0; attempt < 5; attempt++) {
     const [student] = await db.query<Student>(
-      `insert into students (student_no, name, password_hash, role) values ($1, $2, $3, $4)
-       on conflict (student_no) do nothing returning id, student_no, name, role`,
-      [`${ENTRANCES[role].prefix}-${randomCode(6)}`, name, hash, role],
+      `insert into students (student_no, name, password_hash, role, school_id) values ($1, $2, $3, $4, $5)
+       on conflict (student_no) do nothing returning id, student_no, name, role, school_id`,
+      [`${ENTRANCES[role].prefix}-${randomCode(6)}`, name, hash, role, schoolId],
     );
     if (student) return student;
   }
   throw new Error("Could not find an unused ID.");
 }
 
-export async function signIn(db: Db, typedNo: string, password: string, role: Role = "student"): Promise<Student> {
+export async function signIn(db: Db, typedNo: string, password: string, role: Role, schoolId: number | null): Promise<Student> {
   const studentNo = normalizeStudentNo(typedNo, role);
-  if (!studentNo.startsWith(ENTRANCES[role].prefix)) throw new UserError(`That isn't a ${role} ID. Use the link for your own kind of ID.`);
+  if (!studentNo.startsWith(ENTRANCES[role].prefix)) throw new UserError(`That isn't a ${ENTRANCES[role].noun} ID. Go back and choose your own kind of ID.`);
   const [row] = await db.query<Student & { password_hash: string; locked: boolean }>(
-    `select id, student_no, name, role, password_hash, coalesce(locked_until > now(), false) as locked
+    `select id, student_no, name, role, school_id, password_hash, coalesce(locked_until > now(), false) as locked
      from students where student_no = $1`,
     [studentNo],
   );
@@ -96,8 +105,10 @@ export async function signIn(db: Db, typedNo: string, password: string, role: Ro
       );
     throw new UserError("That ID and password don't match.");
   }
+  // Said only after the right password, so it gives nothing away to a guesser.
+  if (row.school_id !== schoolId) throw new UserError("That ID belongs to a different school. Go back and choose your own school.");
   await db.query("update students set failed_logins = 0, locked_until = null where id = $1", [row.id]);
-  return { id: row.id, student_no: row.student_no, name: row.name, role: row.role };
+  return { id: row.id, student_no: row.student_no, name: row.name, role: row.role, school_id: row.school_id };
 }
 
 // Only a hash is stored, so a leaked sessions table cannot be used to sign in.
@@ -113,9 +124,11 @@ export async function createSession(db: Db, studentId: number): Promise<string> 
   return token;
 }
 
-export async function studentForToken(db: Db, token: string): Promise<Student | undefined> {
-  const [student] = await db.query<Student>(
-    `select s.id, s.student_no, s.name, s.role from sessions x join students s on s.id = x.student_id
+export async function studentForToken(db: Db, token: string): Promise<Me | undefined> {
+  const [student] = await db.query<Me>(
+    `select s.id, s.student_no, s.name, s.role, s.school_id, c.name as school, c.slug as school_slug,
+       coalesce(s.last_seen_at < now() - interval '30 seconds', true) as stale
+     from sessions x join students s on s.id = x.student_id left join schools c on c.id = s.school_id
      where x.token_hash = $1 and x.expires_at > now()`,
     [hashToken(token)],
   );

@@ -1,3 +1,5 @@
+import * as accounts from "../lib/accounts";
+import type { Role } from "../lib/accounts";
 import { migrate, openEmbedded, openPostgres, type Db } from "../lib/db";
 import { seed } from "../lib/seed";
 
@@ -17,3 +19,11 @@ export async function testDb(): Promise<Db> {
   await seed(db);
   return db;
 }
+
+/** The school that the first migration of schools creates, where the made-up classes are. */
+export const SAMPLE = 1;
+
+export const register = (db: Db, name: string, password: string, role: Role = "student", school: number | null = SAMPLE) =>
+  accounts.register(db, name, password, role, role === "admin" ? null : school);
+export const signIn = (db: Db, no: string, password: string, role: Role = "student", school: number | null = SAMPLE) =>
+  accounts.signIn(db, no, password, role, role === "admin" ? null : school);

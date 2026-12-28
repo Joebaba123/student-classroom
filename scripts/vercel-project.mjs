@@ -6,7 +6,7 @@
 // setup and find pass the ids to later GitHub Actions steps.
 import { appendFileSync } from "node:fs";
 
-const { VERCEL_TOKEN, SITE, DATABASE_URL, PRINCIPAL_CODE, GITHUB_ENV } = process.env;
+const { VERCEL_TOKEN, SITE, DATABASE_URL, ADMIN_CODE, GITHUB_ENV } = process.env;
 const command = process.argv[2];
 
 function stop(message) {
@@ -68,9 +68,9 @@ if (command === "url") {
 } else {
   if (command === "setup") {
     if (!DATABASE_URL) stop("The DATABASE_URL secret is missing.");
-    if ((PRINCIPAL_CODE ?? "").replace(/[^A-Za-z0-9]/g, "").length < 12)
-      stop("The PRINCIPAL_CODE secret needs at least 12 letters and numbers.");
-    for (const [key, value] of Object.entries({ DATABASE_URL, PRINCIPAL_CODE }))
+    if ((ADMIN_CODE ?? "").replace(/[^A-Za-z0-9]/g, "").length < 12)
+      stop("The ADMIN_CODE secret needs at least 12 letters and numbers.");
+    for (const [key, value] of Object.entries({ DATABASE_URL, ADMIN_CODE }))
       await api("POST", `/v10/projects/${project.id}/env?upsert=true&${team}`, {
         key, value, type: "sensitive", target: ["production"],
       });

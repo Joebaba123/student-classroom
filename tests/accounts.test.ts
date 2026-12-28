@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, expect, test } from "vitest";
-import { createSession, endSession, normalizeStudentNo, register, signIn, studentForToken } from "../lib/accounts";
+import { createSession, endSession, normalizeStudentNo, studentForToken } from "../lib/accounts";
 import type { Db } from "../lib/db";
-import { testDb } from "./helpers";
+import { register, signIn, testDb } from "./helpers";
 
 let db: Db;
 beforeAll(async () => void (db = await testDb()));

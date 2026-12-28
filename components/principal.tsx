@@ -1,21 +1,23 @@
 import { superviseAction } from "@/app/actions";
-import type { Student } from "@/lib/accounts";
+import type { Me } from "@/lib/accounts";
 import { getDb } from "@/lib/db";
+import { openInvites, type School } from "@/lib/schools";
 import { LIST_LIMIT, overview, type Person } from "@/lib/supervising";
-import { ButtonForm } from "./forms";
+import { ButtonForm, FieldForm } from "./forms";
 import { IdCard, Shell } from "./shell";
+import Link from "next/link";
 
 const count = (n: number, thing: string) => `${n} ${thing}${n === 1 ? "" : "s"}`;
 const day = new Intl.DateTimeFormat("en-PH", { dateStyle: "medium", timeZone: "Asia/Manila" });
 
-function People({ people, kind }: { people: Person[]; kind: "teacher" | "student" }) {
+function People({ people, kind }: { people: Person[]; kind: "teacher" | "student" | "principal" }) {
   return (
     <ul className="rows">
       {people.map((p) => (
         <li key={p.id} aria-label={p.name}>
           <div>
             <h3>{p.name}</h3>
-            <p>{p.classes.join(", ") || (kind === "teacher" ? "No classes created" : "Not in a class")}</p>
+            {kind !== "principal" && <p>{p.classes.join(", ") || (kind === "teacher" ? "No classes created" : "Not in a class")}</p>}
             <p className="note">{p.student_no} · Since {day.format(p.joined)}</p>
           </div>
           <ButtonForm action={superviseAction} className="button quiet danger" hidden={{ change: "delete-account", id: p.id }}
@@ -32,8 +34,33 @@ function People({ people, kind }: { people: Person[]; kind: "teacher" | "student
   );
 }
 
-export async function PrincipalDashboard({ me, search }: { me: Student; search: string }) {
-  const { totals, teachers, students, classes } = await overview(await getDb(), me.id, search);
+/** Codes that haven't been used, and a form to make another. */
+async function Codes({ me, school, role }: { me: Me; school: School; role: "teacher" | "principal" }) {
+  const codes = await openInvites(await getDb(), me.id, school.id, role);
+  return (
+    <div className="panel codebox">
+      <h2>{role === "teacher" ? "Teacher codes" : "Principal codes"}</h2>
+      <p className="note">Each code lets one {role} get an ID, once. Give it only to them.</p>
+      <ul className="codes" aria-label={`Unused ${role} codes`}>
+        {codes.map((c) => (
+          <li key={c.id}>
+            <span>{c.label}</span>
+            <strong className="code">{c.code}</strong>
+            <ButtonForm action={superviseAction} className="textlink" hidden={{ change: "cancel-code", id: c.id }}
+              confirm={`Cancel the code for ${c.label}? It stops working.`}>Cancel</ButtonForm>
+          </li>
+        ))}
+      </ul>
+      <FieldForm action={superviseAction} name="typed" label={`Who is the ${role}?`} submit={`Make ${role} code`}
+        hidden={{ change: `${role}-code`, id: school.id }} inputProps={{ maxLength: 60 }} />
+    </div>
+  );
+}
+
+/** One school, for its principal or the super admin. */
+export async function SchoolDashboard({ me, school, search }: { me: Me; school: School; search: string }) {
+  const admin = me.role === "admin";
+  const { totals, principals, teachers, students, classes } = await overview(await getDb(), me.id, school.id, search);
   const none = <p className="empty">{search ? "Nothing matches your search." : "None yet."}</p>;
   const more = (shown: number) =>
     shown === LIST_LIMIT && <p className="note">Showing the first {LIST_LIMIT}. Search to find others.</p>;
@@ -41,7 +68,9 @@ export async function PrincipalDashboard({ me, search }: { me: Student; search: 
     <Shell>
       <div className="dash">
         <section>
-          <h1>Whole school</h1>
+          {admin && <p><Link href="/dashboard">Back to all schools</Link></p>}
+          <h1>{admin ? school.name : "Whole school"}</h1>
+          {admin && <><h2>Principals</h2>{principals.length ? <People people={principals} kind="principal" /> : none}</>}
           <h2 id="teachers">Teachers ({totals.teachers})</h2>
           {teachers.length ? <People people={teachers} kind="teacher" /> : none}
           {more(teachers.length)}
@@ -73,8 +102,11 @@ export async function PrincipalDashboard({ me, search }: { me: Student; search: 
           {more(classes.length)}
         </section>
         <aside>
-          <IdCard name={me.name} no={me.student_no} role="principal" />
+          {!admin && <IdCard name={me.name} no={me.student_no} role="principal" />}
+          {admin && <Codes me={me} school={school} role="principal" />}
+          <Codes me={me} school={school} role="teacher" />
           <form className="panel field-form" action="/dashboard" role="search">
+            {admin && <input type="hidden" name="school" value={school.id} />}
             <div className="field">
               <label htmlFor="q">Search names, IDs or codes</label>
               <input id="q" name="q" type="search" defaultValue={search} maxLength={60} />
@@ -86,6 +118,20 @@ export async function PrincipalDashboard({ me, search }: { me: Student; search: 
             <a href="#students">Students</a>
             <a href="#classes">Classes</a>
           </nav>
+          {admin && (
+            <>
+              <div className="panel">
+                <FieldForm action={superviseAction} name="typed" label="New name for this school" submit="Rename school"
+                  hint="Its link stays the same." hidden={{ change: "rename-school", id: school.id }} inputProps={{ maxLength: 80 }} />
+              </div>
+              <details className="panel">
+                <summary>Delete this school</summary>
+                <FieldForm action={superviseAction} name="typed" label="Type the school's name to confirm" submit="Delete school forever"
+                  hint="Everyone in it, their classes and their messages are deleted. This can't be undone."
+                  hidden={{ change: "delete-school", id: school.id }} inputProps={{ maxLength: 80 }} />
+              </details>
+            </>
+          )}
         </aside>
       </div>
     </Shell>

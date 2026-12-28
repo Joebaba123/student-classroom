@@ -1,13 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
+import { getId as signUp, SAMPLE } from "./people";
 
-async function getId(page: Page, name: string): Promise<string> {
-  await page.goto("/student/signup");
-  await page.getByLabel("Made-up name").fill(name);
-  await page.getByLabel("Password").fill("made-up-pass");
-  await page.getByRole("button", { name: "Get my ID" }).click();
-  await expect(page).toHaveURL(/welcome/);
-  return page.getByTestId("student-no").innerText();
-}
+const getId = (page: Page, name: string) => signUp(page, `${SAMPLE}/student`, name);
 
 async function joinClass(page: Page, code: string) {
   await page.goto("/dashboard");
@@ -22,7 +16,7 @@ test("get an ID, join a class, see it on the dashboard, sign back in", async ({ 
   await expect(page.getByText("No classes yet")).toBeVisible();
 
   await joinClass(page, "wrong-1");
-  await expect(page.getByText("No class uses that code")).toBeVisible();
+  await expect(page.getByText("No class at your school uses that code")).toBeVisible();
   await expect(page.getByLabel("Class code")).toHaveValue("wrong-1");
   await joinClass(page, "math-7k2");
   await expect(page.getByRole("heading", { name: "General Mathematics" })).toBeVisible();
@@ -30,8 +24,11 @@ test("get an ID, join a class, see it on the dashboard, sign back in", async ({ 
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page.getByRole("link", { name: "Get a student ID" })).toBeVisible();
   await page.goto("/dashboard");
-  await expect(page).toHaveURL(/signin/);
-  await page.getByLabel("Student ID").fill(no.toLowerCase());
+  await expect(page).toHaveURL(/\/$/);
+  await page.getByRole("link", { name: "Yes, continue" }).click();
+  await page.getByRole("link", { name: "I'm a student" }).click();
+  await page.getByRole("link", { name: "Sign in" }).click();
+  await page.getByRole("textbox", { name: "Student ID" }).fill(no.toLowerCase());
   await page.getByLabel("Password").fill("made-up-pass");
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page.getByRole("link", { name: "General Mathematics" })).toBeVisible();

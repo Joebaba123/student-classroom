@@ -7,6 +7,10 @@ const config: NextConfig = {
   // The embedded database is only for local use.
   outputFileTracingExcludes: { "/*": ["node_modules/@electric-sql/**"] },
   poweredByHeader: false,
+  // Links from before there were schools.
+  async redirects() {
+    return ["student", "teacher", "principal"].map((who) => ({ source: `/${who}/:rest*`, destination: "/", permanent: false }));
+  },
   async headers() {
     return [
       {

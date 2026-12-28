@@ -22,7 +22,7 @@ jobs:
       SITE: staging
       VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
-      PRINCIPAL_CODE: ${{ secrets.PRINCIPAL_CODE }}
+      ADMIN_CODE: ${{ secrets.ADMIN_CODE }}
       APP_VERSION: ${{ github.sha }}
     steps: &deploy_steps
       - uses: actions/checkout@v7
@@ -59,6 +59,6 @@ jobs:
       SITE: production
       VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
-      PRINCIPAL_CODE: ${{ secrets.PRINCIPAL_CODE }}
+      ADMIN_CODE: ${{ secrets.ADMIN_CODE }}
       APP_VERSION: ${{ github.sha }}
     steps: *deploy_steps

@@ -1,6 +1,6 @@
 # Student Classroom
 
-Teachers create classes and share the code. Students get an ID, join by code, form groups and chat. First version due January 11, 2027.
+Many schools share one site. In each, teachers create classes and share the code; students get an ID, join by code, form groups and chat. First version due January 11, 2027.
 
 ## Rules
 - **Made-up data only.** Never add real student names, IDs or messages, in seeds, tests or screenshots.
@@ -8,9 +8,12 @@ Teachers create classes and share the code. Students get an ID, join by code, fo
 - Never edit a migration that has been merged. Add the next numbered file in `db/migrations/`.
 - Migrations must work with the previous version of the app, because a rollback restores code and not data. Add first; remove in a later release.
 - Every new table needs `enable row level security`, or Supabase exposes it publicly.
-- Students enter at `/student`, teachers at `/teacher`, the principal at `/principal`. Student and teacher pages never link to another side.
-- A principal can delete anyone, so becoming one needs the `PRINCIPAL_CODE` secret. Never write the real one in the repo.
-- Teachers and principals are rows in `students` with that `role`. Teachers manage only classes whose `teacher_id` is theirs.
+- `/` lists the schools. People enter at `/s/<school>/student`, `/teacher` or `/principal`, and the super admin at `/admin`. Nothing links to `/admin`.
+- Schools are closed to each other. Every query about people or classes must stay within one `school_id`, except for the super admin.
+- Students sign up freely. A teacher needs a one-time code from their principal, and a principal one from the super admin.
+- The super admin can delete anything, so becoming one needs the `ADMIN_CODE` secret. Never write the real one in the repo.
+- Everyone is a row in `students` with a `role`. Teachers manage only classes whose `teacher_id` is theirs.
+- `record()` in `lib/watching.ts` adds to the super admin's activity list. Never pass it what a message says.
 - Check membership in `lib/`, not in pages. `VISIBLE` in `lib/messages.ts` decides who can see a chat.
 
 ## Commands

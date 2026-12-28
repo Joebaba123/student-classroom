@@ -1,21 +1,29 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import { joinClassAction } from "@/app/actions";
 import { FieldForm } from "@/components/forms";
 import { IdCard, Shell } from "@/components/shell";
-import { PrincipalDashboard } from "@/components/principal";
+import { AdminDashboard } from "@/components/admin";
+import { SchoolDashboard } from "@/components/principal";
 import { TeacherDashboard } from "@/components/teacher";
 import { listClasses } from "@/lib/classes";
 import { getDb } from "@/lib/db";
+import { toId } from "@/lib/params";
+import { supervisedSchool } from "@/lib/schools";
 import { requireStudent } from "@/lib/session";
 
-export const metadata: Metadata = { title: "My classes" };
+export const metadata: Metadata = { title: "Dashboard" };
 
-export default async function Dashboard({ searchParams }: { searchParams: Promise<{ q?: string | string[] }> }) {
+export default async function Dashboard({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const me = await requireStudent();
-  if (me.role === "principal") {
-    const { q } = await searchParams;
-    return <PrincipalDashboard me={me} search={typeof q === "string" ? q.slice(0, 60) : ""} />;
+  if (me.role === "principal" || me.role === "admin") {
+    const { q, school: chosen } = await searchParams;
+    const search = typeof q === "string" ? q.slice(0, 60) : "";
+    if (me.role === "admin" && !chosen) return <AdminDashboard me={me} search={search} />;
+    const school = await supervisedSchool(await getDb(), me.id, me.school_id ?? toId(chosen));
+    if (!school) notFound();
+    return <SchoolDashboard me={me} school={school} search={search} />;
   }
   if (me.role === "teacher") return <TeacherDashboard me={me} />;
   const classes = await listClasses(await getDb(), me.id);

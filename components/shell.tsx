@@ -2,19 +2,23 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { signOutAction } from "@/app/actions";
 import type { Role } from "@/lib/accounts";
+import { ENTRANCES } from "@/lib/roles";
 import { getDb } from "@/lib/db";
 import { listConversations } from "@/lib/messages";
 import { requireStudent } from "@/lib/session";
+import { Presence } from "./live";
 
 export async function Shell({ children }: { children: ReactNode }) {
   const me = await requireStudent();
-  const unread = (await listConversations(await getDb(), me.id)).reduce((n, c) => n + c.unread, 0);
+  const chats = me.role === "student" || me.role === "teacher";
+  // The super admin's page must open even when the messages are what is broken.
+  const unread = !chats ? 0 : (await listConversations(await getDb(), me.id)).reduce((n, c) => n + c.unread, 0);
   return (
     <>
       <header className="topbar">
-        <Link href="/dashboard" className="brand">Student Classroom{me.role !== "student" && <span className="mark">{me.role === "teacher" ? "Teacher" : "Principal"}</span>}</Link>
+        <Link href="/dashboard" className="brand">{me.school ?? "Student Classroom"}{me.role !== "student" && <span className="mark">{ENTRANCES[me.role].noun}</span>}</Link>
         <nav>
-          {me.role !== "principal" && (
+          {chats && (
             <>
               <Link href="/dashboard">Classes</Link>
               <Link href="/messages">
@@ -26,12 +30,14 @@ export async function Shell({ children }: { children: ReactNode }) {
         </nav>
       </header>
       <main className="page">{children}</main>
+      <Presence />
     </>
   );
 }
 
 export function IdCard({ name, no, role = "student" }: { name: string; no: string; role?: Role }) {
-  const label = `${role[0].toUpperCase()}${role.slice(1)} ID`;
+  const { noun } = ENTRANCES[role];
+  const label = `${noun[0].toUpperCase()}${noun.slice(1)} ID`;
   return (
     <section className="idcard" aria-label={label}>
       <p className="idcard-head">{label}</p>

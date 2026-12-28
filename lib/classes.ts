@@ -23,10 +23,11 @@ export async function joinClass(db: Db, studentId: number, rawCode: string): Pro
   return db.tx(async (q) => {
     // The lock makes a join and a teacher's removal of the same student take turns.
     const [cls] = await q.query<ClassInfo>(
-      "select id, name, teacher, schedule from classes where replace(code, '-', '') = $1 for share",
-      [code],
+      `select id, name, teacher, schedule from classes
+       where replace(code, '-', '') = $1 and school_id = (select school_id from students where id = $2) for share`,
+      [code, studentId],
     );
-    if (!cls) throw new UserError("No class uses that code. Check it with your teacher.");
+    if (!cls) throw new UserError("No class at your school uses that code. Check it with your teacher.");
     const [who] = await q.query<{ role: string; removed: boolean }>(
       `select role, exists (select 1 from class_removals where class_id = $1 and student_id = $2) as removed
        from students where id = $2`,

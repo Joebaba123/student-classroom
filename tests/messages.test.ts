@@ -1,9 +1,8 @@
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
-import { register } from "../lib/accounts";
 import { createGroup, joinClass, joinGroup, leaveGroup } from "../lib/classes";
 import type { Db } from "../lib/db";
 import { getConversation, listConversations, openClassChat, openDirectChat, openGroupChat, readMessages, sendMessage } from "../lib/messages";
-import { testDb } from "./helpers";
+import { register, testDb } from "./helpers";
 
 let db: Db;
 let ana: number, ben: number, outsider: number, classId: number;

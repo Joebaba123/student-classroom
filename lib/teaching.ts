@@ -33,13 +33,13 @@ export async function createClass(db: Db, teacherId: number, rawName: string, ra
   const schedule = tidy(rawSchedule);
   if (!name || name.length > 60) throw new UserError("Enter a class name of 1 to 60 characters.");
   if (schedule.length > 60) throw new UserError("Keep the schedule under 60 characters.");
-  const [teacher] = await db.query<{ name: string }>("select name from students where id = $1 and role = 'teacher'", [teacherId]);
+  const [teacher] = await db.query<{ name: string; school_id: number }>("select name, school_id from students where id = $1 and role = 'teacher'", [teacherId]);
   if (!teacher) throw new UserError("Only teachers can create classes.");
   for (let attempt = 0; attempt < 5; attempt++) {
     const [created] = await db.query<{ id: number }>(
-      `insert into classes (code, name, teacher, schedule, teacher_id) values ($1, $2, $3, $4, $5)
+      `insert into classes (code, name, teacher, schedule, teacher_id, school_id) values ($1, $2, $3, $4, $5, $6)
        on conflict (code) do nothing returning id`,
-      [newClassCode(), name, teacher.name, schedule || "No schedule yet", teacherId],
+      [newClassCode(), name, teacher.name, schedule || "No schedule yet", teacherId, teacher.school_id],
     );
     if (created) return created.id;
   }

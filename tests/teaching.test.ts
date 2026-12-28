@@ -1,10 +1,9 @@
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
-import { register, signIn } from "../lib/accounts";
 import { createGroup, getClass, joinClass, joinGroup, listClasses } from "../lib/classes";
 import type { Db } from "../lib/db";
 import { listConversations, openClassChat, openDirectChat, openGroupChat, readMessages, sendMessage } from "../lib/messages";
 import { allowBack, changeCode, createClass, createClassGroup, deleteClassChat, deleteGroup, getTaught, listTaught, removeStudent, setGroup } from "../lib/teaching";
-import { testDb } from "./helpers";
+import { register, signIn, testDb } from "./helpers";
 
 let db: Db;
 let teacher: number, rival: number, ana: number, classId: number, code: string;
@@ -73,7 +72,7 @@ test("only the class's own teacher can see or manage it", async () => {
 test("changing the code shuts out the old one and keeps the students", async () => {
   await joinClass(db, ana, code);
   await changeCode(db, teacher, classId);
-  await expect(joinClass(db, await student(), code)).rejects.toThrow("No class uses that code");
+  await expect(joinClass(db, await student(), code)).rejects.toThrow("No class at your school uses that code");
   const now = (await getTaught(db, teacher, classId))!;
   expect(now.code).not.toBe(code);
   expect(now.roster).toHaveLength(1);
