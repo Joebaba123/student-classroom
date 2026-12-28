@@ -36,6 +36,7 @@ const VISIBLE = `
   left join students other on other.id = case when v.student_a = $1 then v.student_b else v.student_a end
   where v.student_a = $1 or v.student_b = $1
     or exists (select 1 from enrollments e where e.class_id = v.class_id and e.student_id = $1)
+    or c.teacher_id = $1
     or exists (select 1 from group_members m where m.group_id = v.group_id and m.student_id = $1)`;
 
 /** Undefined when it doesn't exist or the student isn't part of it. */
@@ -61,8 +62,13 @@ export function listConversations(db: Db, studentId: number): Promise<Conversati
 }
 
 async function findOrCreate(db: Db, studentId: number, column: "class_id" | "group_id", id: number): Promise<number> {
-  const membership = column === "class_id" ? "enrollments" : "group_members";
-  const member = await db.query(`select 1 from ${membership} where ${column} = $1 and student_id = $2`, [id, studentId]);
+  const member = await db.query(
+    column === "class_id"
+      ? `select 1 from enrollments where class_id = $1 and student_id = $2
+         union all select 1 from classes where id = $1 and teacher_id = $2`
+      : "select 1 from group_members where group_id = $1 and student_id = $2",
+    [id, studentId],
+  );
   if (!member.length) throw new UserError("You're not a member of that chat.");
   await db.query(`insert into conversations (${column}) values ($1) on conflict do nothing`, [id]);
   const [row] = await db.query<{ id: number }>(`select id from conversations where ${column} = $1`, [id]);
@@ -77,10 +83,14 @@ export const openGroupChat = (db: Db, studentId: number, groupId: number) =>
 export async function openDirectChat(db: Db, studentId: number, otherId: number): Promise<number> {
   const shared = await db.query(
     `select 1 from enrollments a join enrollments b on b.class_id = a.class_id
-     where a.student_id = $1 and b.student_id = $2 and a.student_id <> b.student_id limit 1`,
+     where a.student_id = $1 and b.student_id = $2 and a.student_id <> b.student_id
+     union all
+     select 1 from enrollments e join classes c on c.id = e.class_id
+     where (c.teacher_id = $1 and e.student_id = $2) or (c.teacher_id = $2 and e.student_id = $1)
+     limit 1`,
     [studentId, otherId],
   );
-  if (!shared.length) throw new UserError("You can only message students in your classes.");
+  if (!shared.length) throw new UserError("You can only message people in your classes.");
   const pair = [Math.min(studentId, otherId), Math.max(studentId, otherId)];
   await db.query("insert into conversations (student_a, student_b) values ($1, $2) on conflict do nothing", pair);
   const [row] = await db.query<{ id: number }>(

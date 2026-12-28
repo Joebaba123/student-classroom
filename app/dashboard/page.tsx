@@ -3,6 +3,7 @@ import Link from "next/link";
 import { joinClassAction } from "@/app/actions";
 import { FieldForm } from "@/components/forms";
 import { IdCard, Shell } from "@/components/shell";
+import { TeacherDashboard } from "@/components/teacher";
 import { listClasses } from "@/lib/classes";
 import { getDb } from "@/lib/db";
 import { requireStudent } from "@/lib/session";
@@ -11,6 +12,7 @@ export const metadata: Metadata = { title: "My classes" };
 
 export default async function Dashboard() {
   const me = await requireStudent();
+  if (me.role === "teacher") return <TeacherDashboard me={me} />;
   const classes = await listClasses(await getDb(), me.id);
   return (
     <Shell>

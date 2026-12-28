@@ -2,8 +2,12 @@ import { createHash, randomBytes, randomInt, scrypt, timingSafeEqual } from "nod
 import type { Db } from "./db";
 import { UserError } from "./errors";
 
+export type Role = "student" | "teacher";
+
+/** Anyone with an account. Teachers differ only by role. */
 export interface Student {
   id: number;
+  role: Role;
   student_no: string;
   name: string;
 }
@@ -13,14 +17,14 @@ const MAX_FAILURES = 5;
 // No 0/O, 1/I/L or U, so an ID survives being read aloud or copied by hand.
 const ALPHABET = "23456789ABCDEFGHJKMNPQRSTVWXYZ";
 
-export function newStudentNo(): string {
-  return "SC-" + Array.from({ length: 6 }, () => ALPHABET[randomInt(ALPHABET.length)]).join("");
+export function randomCode(length: number): string {
+  return Array.from({ length }, () => ALPHABET[randomInt(ALPHABET.length)]).join("");
 }
 
-/** Accepts "sc 7k3m9q", "7K3M9Q" and similar. */
+/** Accepts "sc 7k3m9q", "7K3M9Q" and similar. Without a prefix, it's taken as a student's. */
 export function normalizeStudentNo(input: string): string {
   const s = input.toUpperCase().replace(/[^A-Z0-9]/g, "");
-  return "SC-" + (s.length === 8 && s.startsWith("SC") ? s.slice(2) : s);
+  return s.length === 8 && /^[ST]C/.test(s) ? `${s.slice(0, 2)}-${s.slice(2)}` : `SC-${s}`;
 }
 
 const derive = (password: string, salt: Buffer) =>
@@ -42,7 +46,7 @@ async function passwordMatches(password: string, stored: string): Promise<boolea
   return expected.length === actual.length && timingSafeEqual(expected, actual);
 }
 
-export async function register(db: Db, rawName: string, password: string): Promise<Student> {
+export async function register(db: Db, rawName: string, password: string, role: Role = "student"): Promise<Student> {
   const name = rawName.trim().replace(/\s+/g, " ");
   if (!name || name.length > 60) throw new UserError("Enter a name of 1 to 60 characters.");
   if (password.length < 8 || password.length > 128)
@@ -50,18 +54,18 @@ export async function register(db: Db, rawName: string, password: string): Promi
   const hash = await hashPassword(password);
   for (let attempt = 0; attempt < 5; attempt++) {
     const [student] = await db.query<Student>(
-      `insert into students (student_no, name, password_hash) values ($1, $2, $3)
-       on conflict (student_no) do nothing returning id, student_no, name`,
-      [newStudentNo(), name, hash],
+      `insert into students (student_no, name, password_hash, role) values ($1, $2, $3, $4)
+       on conflict (student_no) do nothing returning id, student_no, name, role`,
+      [`${role === "teacher" ? "TC" : "SC"}-${randomCode(6)}`, name, hash, role],
     );
     if (student) return student;
   }
-  throw new Error("Could not find an unused student ID.");
+  throw new Error("Could not find an unused ID.");
 }
 
 export async function signIn(db: Db, studentNo: string, password: string): Promise<Student> {
   const [row] = await db.query<Student & { password_hash: string; locked: boolean }>(
-    `select id, student_no, name, password_hash, coalesce(locked_until > now(), false) as locked
+    `select id, student_no, name, role, password_hash, coalesce(locked_until > now(), false) as locked
      from students where student_no = $1`,
     [normalizeStudentNo(studentNo)],
   );
@@ -76,10 +80,10 @@ export async function signIn(db: Db, studentNo: string, password: string): Promi
          where id = $1`,
         [row.id, MAX_FAILURES],
       );
-    throw new UserError("That student ID and password don't match.");
+    throw new UserError("That ID and password don't match.");
   }
   await db.query("update students set failed_logins = 0, locked_until = null where id = $1", [row.id]);
-  return { id: row.id, student_no: row.student_no, name: row.name };
+  return { id: row.id, student_no: row.student_no, name: row.name, role: row.role };
 }
 
 // Only a hash is stored, so a leaked sessions table cannot be used to sign in.
@@ -97,7 +101,7 @@ export async function createSession(db: Db, studentId: number): Promise<string> 
 
 export async function studentForToken(db: Db, token: string): Promise<Student | undefined> {
   const [student] = await db.query<Student>(
-    `select s.id, s.student_no, s.name from sessions x join students s on s.id = x.student_id
+    `select s.id, s.student_no, s.name, s.role from sessions x join students s on s.id = x.student_id
      where x.token_hash = $1 and x.expires_at > now()`,
     [hashToken(token)],
   );

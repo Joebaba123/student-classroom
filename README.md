@@ -1,6 +1,6 @@
 # Student Classroom
 
-Students get a unique ID, join classes with a code, form groups, and message their class, group or a classmate.
+Teachers create a class, share its code, and see, message or remove its students. Students get a unique ID, join classes with a code, form groups, and message their class, group, teacher or a classmate.
 
 ## Run it
 
@@ -11,7 +11,7 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:3000. Try these class codes: `MATH-7K2`, `SCI-4QX`, `ENG-9TB`, `ICT-3HV`.
+Open http://localhost:3000. Get a teacher ID to create your own class, or a student ID to join one of these made-up classes: `MATH-7K2`, `SCI-4QX`, `ENG-9TB`, `ICT-3HV`.
 
 All data is made up. Please keep it that way.
 
@@ -19,6 +19,7 @@ For tests and conventions see [CLAUDE.md](CLAUDE.md). For releases and rollback 
 
 ## Not in this version
 
-- Teacher accounts. Classes come from `lib/seed.ts`.
+- Teacher approval. Anyone can get a teacher ID, but a teacher only controls the classes they create.
+- Teacher access to group chats and to other people's direct messages.
 - Password reset. A student who forgets their password needs a new ID.
 - Limits on how many IDs one person can create.

@@ -20,7 +20,7 @@ Practice on staging before the first production release, and after any change to
 
 | Date | Site | From | To | Time taken | Result |
 | --- | --- | --- | --- | --- | --- |
-| | | | | | Not practiced yet |
+| 2026-12-28 | Staging | `59dbe79` | | 91 s | Failed: the site didn't change, because `vercel rollback` without an id only reports its status. The workflow now names the version. |
 
 ## One-time setup
 

@@ -8,12 +8,14 @@ import { getDb } from "@/lib/db";
 import { UserError } from "@/lib/errors";
 import { openClassChat, openDirectChat, openGroupChat } from "@/lib/messages";
 import { toId } from "@/lib/params";
+import { allowBack, changeCode, createClass, removeStudent } from "@/lib/teaching";
 import { requireStudent, startSession, stopSession } from "@/lib/session";
 
 export interface FormState {
   error?: string;
   /** What was typed, so that an error doesn't wipe the form. */
   value?: string;
+  extra?: string;
 }
 
 const text = (form: FormData, key: string) => {
@@ -33,7 +35,9 @@ async function attempt<T>(value: string, fn: () => Promise<T>): Promise<{ ok: T 
 
 export async function signUpAction(_: FormState, form: FormData): Promise<FormState> {
   const name = text(form, "name");
-  const r = await attempt(name, async () => register(await getDb(), name, text(form, "password")));
+  const r = await attempt(name, async () =>
+    register(await getDb(), name, text(form, "password"), text(form, "role") === "teacher" ? "teacher" : "student"),
+  );
   if ("state" in r) return r.state;
   await startSession(r.ok.id);
   redirect("/welcome");
@@ -92,4 +96,31 @@ export async function openChatAction(_: FormState, form: FormData): Promise<Form
   const r = await attempt("", async () => open(await getDb(), me.id, id));
   if ("state" in r) return r.state;
   redirect(`/messages/${r.ok}`);
+}
+
+export async function createClassAction(_: FormState, form: FormData): Promise<FormState> {
+  const me = await requireStudent();
+  const name = text(form, "name");
+  const schedule = text(form, "schedule");
+  const r = await attempt(name, async () => createClass(await getDb(), me.id, name, schedule));
+  if ("state" in r) return { ...r.state, extra: schedule };
+  redirect(`/classes/${r.ok}`);
+}
+
+/** The teacher's one-button changes to a class. lib/teaching.ts checks that they own it. */
+export async function manageClassAction(_: FormState, form: FormData): Promise<FormState> {
+  const me = await requireStudent();
+  const classId = toId(form.get("class_id"));
+  const studentId = toId(form.get("student_id"));
+  const r = await attempt("", async () => {
+    const db = await getDb();
+    switch (text(form, "change")) {
+      case "remove": return removeStudent(db, me.id, classId, studentId);
+      case "allow": return allowBack(db, me.id, classId, studentId);
+      case "new-code": return changeCode(db, me.id, classId);
+      default: throw new UserError("That isn't something you can change.");
+    }
+  });
+  revalidatePath(`/classes/${classId}`);
+  return "state" in r ? r.state : {};
 }
