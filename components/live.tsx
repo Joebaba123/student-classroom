@@ -11,8 +11,8 @@ function every(ms: number, fn: () => void) {
 }
 
 /** Tells the server that this person still has the site open. */
-export function Presence() {
-  useEffect(() => every(60_000, () => void fetch("/api/seen", { method: "POST" }).catch(() => {})), []);
+export function Presence({ side }: { side: string }) {
+  useEffect(() => every(60_000, () => void fetch("/api/seen", { method: "POST", headers: { "x-side": side } }).catch(() => {})), [side]);
   return null;
 }
 
@@ -28,7 +28,7 @@ export function report(error: unknown) {
   void fetch("/api/problems", {
     method: "POST",
     keepalive: true,
-    headers: { "content-type": "application/json" },
+    headers: { "content-type": "application/json", "x-side": location.pathname.split("/")[1] },
     body: JSON.stringify({ message: message.slice(0, 500), place: location.pathname }),
   }).catch(() => {});
 }

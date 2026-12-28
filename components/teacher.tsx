@@ -22,7 +22,7 @@ export async function TeacherDashboard({ me }: { me: Student }) {
             <ul className="cards">
               {classes.map((c) => (
                 <li key={c.id} className={`card tab-${c.id % 4}`}>
-                  <h2><Link href={`/classes/${c.id}`}>{c.name}</Link></h2>
+                  <h2><Link href={`/teacher/classes/${c.id}`}>{c.name}</Link></h2>
                   <p>{c.schedule}</p>
                   <p className="card-foot">
                     Code <strong>{c.code}</strong> · {count(c.students, "student")}

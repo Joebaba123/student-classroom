@@ -41,6 +41,10 @@ export const ENTRANCES: Record<Role, Entrance> = {
   },
 };
 
+export const SIDES = ["student", "teacher", "principal", "admin"] as const satisfies readonly Role[];
+
+export const toSide = (s: string): Role | undefined => SIDES.find((side) => side === s);
+
 /** The kinds of people who belong to a school, and so enter through its page. */
 export function schoolRole(who: string): Exclude<Role, "admin"> | undefined {
   return who === "student" || who === "teacher" || who === "principal" ? who : undefined;

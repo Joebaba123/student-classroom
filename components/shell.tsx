@@ -16,12 +16,12 @@ export async function Shell({ children }: { children: ReactNode }) {
   return (
     <>
       <header className="topbar">
-        <Link href="/dashboard" className="brand">{me.school ?? "Student Classroom"}{me.role !== "student" && <span className="mark">{ENTRANCES[me.role].noun}</span>}</Link>
+        <Link href={`/${me.role}/dashboard`} className="brand">{me.school ?? "Student Classroom"}{me.role !== "student" && <span className="mark">{ENTRANCES[me.role].noun}</span>}</Link>
         <nav>
           {chats && (
             <>
-              <Link href="/dashboard">Classes</Link>
-              <Link href="/messages">
+              <Link href={`/${me.role}/dashboard`}>Classes</Link>
+              <Link href={`/${me.role}/messages`}>
                 Messages{unread > 0 && <span className="badge" aria-label={`${unread} unread`}>{unread}</span>}
               </Link>
             </>
@@ -30,7 +30,7 @@ export async function Shell({ children }: { children: ReactNode }) {
         </nav>
       </header>
       <main className="page">{children}</main>
-      <Presence />
+      <Presence side={me.role} />
     </>
   );
 }

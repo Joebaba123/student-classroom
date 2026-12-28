@@ -5,7 +5,7 @@ import type { Message } from "@/lib/messages";
 
 const POLL_MS = 3000;
 
-export function Chat({ id, me, initial }: { id: number; me: number; initial: Message[] }) {
+export function Chat({ id, side, me, initial }: { id: number; side: string; me: number; initial: Message[] }) {
   const [messages, setMessages] = useState(initial);
   const [draft, setDraft] = useState("");
   const [error, setError] = useState("");
@@ -14,9 +14,9 @@ export function Chat({ id, me, initial }: { id: number; me: number; initial: Mes
   const list = useRef<HTMLOListElement>(null);
 
   const sync = useCallback(async (body?: string) => {
-    const res = await fetch(`/api/messages/${id}?after=${last.current}`, body === undefined ? undefined : {
+    const res = await fetch(`/api/messages/${id}?after=${last.current}`, body === undefined ? { headers: { "x-side": side } } : {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: { "content-type": "application/json", "x-side": side },
       body: JSON.stringify({ body }),
     });
     const data = await res.json().catch(() => ({}));
@@ -28,7 +28,7 @@ export function Chat({ id, me, initial }: { id: number; me: number; initial: Mes
       return [...old, ...fresh.filter((m) => !seen.has(m.id))].sort((a, b) => a.id - b.id);
     });
     last.current = Math.max(last.current, fresh.at(-1)?.id ?? 0);
-  }, [id]);
+  }, [id, side]);
 
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout>;

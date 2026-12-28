@@ -14,7 +14,7 @@ export default async function Welcome() {
       {me.school && <p>{me.school}</p>}
       <IdCard name={me.name} no={me.student_no} role={me.role} />
       <p>Write it down. You need it, with your password{me.school && " and your school"}, to sign in again. It&apos;s also on your dashboard.</p>
-      <Link href="/dashboard" className="button">Go to my dashboard</Link>
+      <Link href={`/${me.role}/dashboard`} className="button">Go to my dashboard</Link>
     </main>
   );
 }

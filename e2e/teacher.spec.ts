@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { getId, getTeacher, newPage, SAMPLE } from "./people";
+import { adminAt, getId, getTeacher, makeCode, newPage, SAMPLE } from "./people";
 
 test("a teacher shares a code, sees the student, messages them, and removes them", async ({ page, browser }) => {
   page.on("dialog", (d) => d.accept());
@@ -27,11 +27,11 @@ test("a teacher shares a code, sees the student, messages them, and removes them
   await student.getByRole("button", { name: "Message teacher" }).click();
   await expect(student.getByText("Welcome to class")).toBeVisible();
 
-  await page.goto("/dashboard");
+  await page.goto("/teacher/dashboard");
   await page.getByRole("link", { name: "Fake Botany" }).click();
   await row.getByRole("button", { name: "Remove" }).click();
   await expect(page.getByRole("button", { name: "Allow to rejoin" })).toBeVisible();
-  await student.goto("/dashboard");
+  await student.goto("/student/dashboard");
   await expect(student.getByText("No classes yet")).toBeVisible();
   await student.getByLabel("Class code").fill(code);
   await student.getByRole("button", { name: "Join class" }).click();
@@ -64,7 +64,7 @@ test("choosing teacher doesn't get a student in, and old links lead to the schoo
   }
 });
 
-test("a teacher makes and deletes groups; opening the other side's link explains itself", async ({ page, browser }) => {
+test("a teacher makes and deletes groups", async ({ page, browser }) => {
   page.on("dialog", (d) => d.accept());
   await getTeacher(page, browser, "Mr. Moss Placeholder");
   await page.getByRole("link", { name: "Go to my dashboard" }).click();
@@ -96,11 +96,58 @@ test("a teacher makes and deletes groups; opening the other side's link explains
   await expect(project).toContainText("Pebble Testerly");
   await group.getByRole("button", { name: "Delete group" }).click();
   await expect(group).toHaveCount(0);
-  await student.goto("/dashboard");
+  await student.goto("/student/dashboard");
   await expect(student.getByText("Project Group")).toBeVisible();
+});
 
-  await student.goto(`${SAMPLE}/teacher`);
-  await expect(student.getByText("You're signed in as a student")).toBeVisible();
-  await student.getByRole("button", { name: /^Sign out and use/ }).click();
-  await expect(student.getByRole("link", { name: "Get a teacher ID" })).toBeVisible();
+test("one browser holds a super admin, a principal, a teacher and a student in separate tabs", async ({ page: admin, context }) => {
+  await adminAt(admin, "Sample High School");
+  const code = await makeCode(admin, "teacher", "Ms. Tab Sampleton");
+  const teacher = await context.newPage();
+  await teacher.goto(`${SAMPLE}/teacher`);
+  await expect(teacher.getByRole("link", { name: "Get a teacher ID" })).toBeVisible();
+  await getId(teacher, `${SAMPLE}/teacher`, "Ms. Tab Sampleton", code);
+  await teacher.getByRole("link", { name: "Go to my dashboard" }).click();
+  await teacher.getByLabel("New class name").fill("Fake Tabs");
+  await teacher.getByRole("button", { name: "Create class" }).click();
+  const student = await context.newPage();
+  await getId(student, `${SAMPLE}/student`, "Tabby Mocksworth");
+  await student.getByRole("link", { name: "Go to my dashboard" }).click();
+  await student.getByLabel("Class code").fill(await teacher.getByTestId("class-code").innerText());
+  await student.getByRole("button", { name: "Join class" }).click();
+  await student.getByRole("button", { name: "Message teacher" }).click();
+  await student.getByLabel("Message", { exact: true }).fill("From my own tab");
+  await student.getByRole("button", { name: "Send" }).click();
+  await expect(student.locator(".mine")).toBeVisible();
+
+  // Reloading shows each tab is still its own person.
+  await teacher.reload();
+  await expect(teacher.getByRole("listitem", { name: "Tabby Mocksworth" })).toBeVisible();
+  await teacher.getByRole("link", { name: /^Messages/ }).click();
+  await teacher.getByRole("link", { name: /Tabby Mocksworth/ }).click();
+  await expect(teacher.locator(".msg:not(.mine)")).toContainText("From my own tab");
+  await admin.reload();
+  await expect(admin.getByRole("heading", { name: "Sample High School" })).toBeVisible();
+
+  // A principal too, without signing out of the super admin.
+  const principalCode = await makeCode(admin, "principal", "Principal Tab");
+  const principal = await context.newPage();
+  await getId(principal, `${SAMPLE}/principal`, "Principal Tab", principalCode);
+  await principal.getByRole("link", { name: "Go to my dashboard" }).click();
+  await expect(principal.getByRole("heading", { name: "Whole school" })).toBeVisible();
+  await admin.reload();
+  await expect(admin.getByRole("button", { name: "Make principal code" })).toBeVisible();
+
+  // An entrance goes straight in, and signing out of one side leaves the others.
+  await student.goto("/admin");
+  await expect(student).toHaveURL(/admin\/dashboard/);
+  await student.goto("/");
+  await expect(student.getByRole("list", { name: "Signed in on this browser" }).getByRole("listitem")).toHaveCount(4);
+  await teacher.getByRole("button", { name: "Sign out" }).click();
+  await expect(teacher.getByRole("link", { name: "Get a teacher ID" })).toBeVisible();
+  await student.goto("/student/dashboard");
+  await expect(student.getByRole("link", { name: "Fake Tabs" })).toBeVisible();
+  // Being signed in as a student opens nothing on another side.
+  await student.goto("/teacher/dashboard");
+  await expect(student.getByRole("heading", { name: "Find your school" })).toBeVisible();
 });

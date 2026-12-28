@@ -7,7 +7,7 @@ test("a new school: admin adds it, principal invites a teacher, a student finds 
   await signUp(admin, "/admin", "Admin Sampleton", "let-me-in-please");
   await expect(admin.getByText("That isn't the super admin code")).toBeVisible();
   await getId(admin, "/admin", "Admin Sampleton", "LOCAL-SUPER-ADMIN");
-  await admin.goto("/dashboard");
+  await admin.goto("/admin/dashboard");
   await admin.getByLabel("New school's name").fill(name);
   await admin.getByRole("button", { name: "Add school" }).click();
   await admin.getByRole("list", { name: "Schools" }).getByRole("listitem", { name }).getByRole("link", { name: "Open" }).click();
@@ -16,7 +16,7 @@ test("a new school: admin adds it, principal invites a teacher, a student finds 
   const principal = await newPage(browser);
   principal.on("dialog", (d) => d.accept());
   expect(await getId(principal, `${path}/principal`, "Principal Oak Sampleton", principalCode)).toMatch(/^PR-/);
-  await principal.goto("/dashboard");
+  await principal.goto("/principal/dashboard");
   await expect(principal.getByText("General Mathematics")).toHaveCount(0); // Another school's class.
   const teacherCode = await makeCode(principal, "teacher", "Mr. Bogus");
 
@@ -42,11 +42,11 @@ test("a new school: admin adds it, principal invites a teacher, a student finds 
   await principal.reload();
   await expect(principal.getByRole("listitem", { name: "Kiwi Sampleton" })).toBeVisible();
   await expect(principal.getByRole("listitem", { name: "Copycat" })).toHaveCount(0);
-  await principal.goto("/dashboard?school=1"); // Ignored: a principal only has their own school.
+  await principal.goto("/principal/dashboard?school=1"); // Ignored: a principal only has their own school.
   await expect(principal.getByText("General Mathematics")).toHaveCount(0);
   await principal.getByRole("button", { name: "Delete teacher" }).click();
   await expect(principal.getByRole("listitem", { name: "Mr. Bogus" })).toHaveCount(0);
-  await teacher.goto("/dashboard");
+  await teacher.goto("/teacher/dashboard");
   await expect(teacher.getByRole("heading", { name: "Find your school" })).toBeVisible();
 });
 
@@ -55,10 +55,10 @@ test("the super admin sees who is online, what happens, and what breaks", async 
   await adminAt(admin, "Sample High School");
   const student = await newPage(browser);
   await getId(student, "/s/sample-high-school/student", name);
-  await student.goto("/dashboard");
+  await student.goto("/student/dashboard");
   await student.evaluate((n) => { setTimeout(() => { throw new Error(`Made-up failure ${n}`); }, 0); }, info.project.name);
 
-  await admin.goto("/dashboard?q=" + encodeURIComponent(name));
+  await admin.goto("/admin/dashboard?q=" + encodeURIComponent(name));
   const row = admin.getByRole("list", { name: "People" }).getByRole("listitem", { name });
   await expect(row).toContainText("Online");
   await expect(admin.getByRole("list", { name: "Activity" }).getByText(name)).toHaveCount(1);
@@ -70,5 +70,5 @@ test("the super admin sees who is online, what happens, and what breaks", async 
   await problem.getByRole("button", { name: "Mark as fixed" }).click();
   await expect(problem).toHaveCount(0);
   await admin.goto("/");
-  await expect(admin.getByText("You're signed in as Admin Sampleton")).toBeVisible();
+  await expect(admin.getByRole("listitem", { name: "Admin Sampleton" })).toBeVisible();
 });

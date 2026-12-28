@@ -38,7 +38,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
             <ul className="cards">
               {classes.map((c) => (
                 <li key={c.id} className={`card tab-${c.id % 4}`}>
-                  <h2><Link href={`/classes/${c.id}`}>{c.name}</Link></h2>
+                  <h2><Link href={`/${me.role}/classes/${c.id}`}>{c.name}</Link></h2>
                   <p>{c.teacher}</p>
                   <p>{c.schedule}</p>
                   <p className="card-foot">

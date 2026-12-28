@@ -8,11 +8,11 @@ import { getDb, type Db } from "@/lib/db";
 import { UserError } from "@/lib/errors";
 import { openClassChat, openDirectChat, openGroupChat } from "@/lib/messages";
 import { toId } from "@/lib/params";
-import { entrancePath, schoolRole } from "@/lib/roles";
+import { entrancePath, schoolRole, toSide } from "@/lib/roles";
 import { addSchool, cancelInvite, createInvite, deleteSchool, findSchool, renameSchool, signUp, WrongCode } from "@/lib/schools";
 import { deleteAccount, deleteClass } from "@/lib/supervising";
 import { allowBack, changeCode, createClass, createClassGroup, deleteClassChat, deleteGroup, removeStudent, setGroup } from "@/lib/teaching";
-import { currentStudent, requireStudent, startSession, stopSession } from "@/lib/session";
+import { requireStudent, startSession, stopSession } from "@/lib/session";
 import { markFixed, record, recordWrongPassword } from "@/lib/watching";
 
 export interface FormState {
@@ -60,9 +60,9 @@ export async function signUpAction(_: FormState, form: FormData): Promise<FormSt
     }
   });
   if ("state" in r) return { ...r.state, extra: code };
-  await startSession(r.ok.id, school?.slug);
+  await startSession(r.ok, school?.slug);
   await record(db, r.ok, `got a new ${role} ID`);
-  redirect("/welcome");
+  redirect(`/${role}/welcome`);
 }
 
 export async function signInAction(_: FormState, form: FormData): Promise<FormState> {
@@ -75,20 +75,18 @@ export async function signInAction(_: FormState, form: FormData): Promise<FormSt
     if (r.state.error?.includes("don't match")) await recordWrongPassword(db, normalizeStudentNo(no, role));
     return r.state;
   }
-  await startSession(r.ok.id, school?.slug);
+  await startSession(r.ok, school?.slug);
   await record(db, r.ok, "signed in");
-  redirect("/dashboard");
+  redirect(`/${role}/dashboard`);
 }
 
-/** Returns to the entrance named in the form, or else to the person's own. */
+/** Signs out the side named in the form, or else the page's own, and returns to its entrance. */
 export async function signOutAction(form: FormData): Promise<void> {
-  const me = await currentStudent();
-  await stopSession();
+  const role = toSide(text(form, "role"));
+  const me = await stopSession(role);
   if (me) await record(await getDb(), me, "signed out");
-  const to = text(form, "role");
-  if (to === "admin") redirect("/admin");
-  const role = schoolRole(to);
-  redirect(role ? entrancePath(role, text(form, "school")) : me ? entrancePath(me.role, me.school_slug) : "/");
+  if (role && form.has("school")) redirect(entrancePath(role, text(form, "school")));
+  redirect(!role && me ? entrancePath(me.role, me.school_slug) : "/");
 }
 
 export async function joinClassAction(_: FormState, form: FormData): Promise<FormState> {
@@ -97,7 +95,7 @@ export async function joinClassAction(_: FormState, form: FormData): Promise<For
   const r = await attempt(code, async () => joinClass(await getDb(), me.id, code));
   if ("state" in r) return r.state;
   await record(await getDb(), me, `joined the class ${r.ok.name}`);
-  redirect(`/classes/${r.ok.id}`);
+  redirect(`/${me.role}/classes/${r.ok.id}`);
 }
 
 export async function createGroupAction(_: FormState, form: FormData): Promise<FormState> {
@@ -107,7 +105,7 @@ export async function createGroupAction(_: FormState, form: FormData): Promise<F
   const r = await attempt(name, async () => createGroup(await getDb(), me.id, classId, name));
   if ("state" in r) return r.state;
   await record(await getDb(), me, "created a group");
-  revalidatePath(`/classes/${classId}`);
+  revalidatePath("/[side]/classes/[id]", "page");
   return {};
 }
 
@@ -115,7 +113,7 @@ export async function joinGroupAction(_: FormState, form: FormData): Promise<For
   const me = await requireStudent();
   const r = await attempt("", async () => joinGroup(await getDb(), me.id, toId(form.get("group_id"))));
   if ("ok" in r) await record(await getDb(), me, "joined a group");
-  revalidatePath("/classes/[id]", "page");
+  revalidatePath("/[side]/classes/[id]", "page");
   return "state" in r ? r.state : {};
 }
 
@@ -123,7 +121,7 @@ export async function leaveGroupAction(_: FormState, form: FormData): Promise<Fo
   const me = await requireStudent();
   await leaveGroup(await getDb(), me.id, toId(form.get("group_id")));
   await record(await getDb(), me, "left a group");
-  revalidatePath("/classes/[id]", "page");
+  revalidatePath("/[side]/classes/[id]", "page");
   return {};
 }
 
@@ -134,7 +132,7 @@ export async function openChatAction(_: FormState, form: FormData): Promise<Form
   if (!open) return { error: "That chat doesn't exist." };
   const r = await attempt("", async () => open(await getDb(), me.id, id));
   if ("state" in r) return r.state;
-  redirect(`/messages/${r.ok}`);
+  redirect(`/${me.role}/messages/${r.ok}`);
 }
 
 export async function createClassAction(_: FormState, form: FormData): Promise<FormState> {
@@ -144,7 +142,7 @@ export async function createClassAction(_: FormState, form: FormData): Promise<F
   const r = await attempt(name, async () => createClass(await getDb(), me.id, name, schedule));
   if ("state" in r) return { ...r.state, extra: schedule };
   await record(await getDb(), me, `created the class ${name.trim()}`);
-  redirect(`/classes/${r.ok}`);
+  redirect(`/${me.role}/classes/${r.ok}`);
 }
 
 export async function createClassGroupAction(_: FormState, form: FormData): Promise<FormState> {
@@ -155,7 +153,7 @@ export async function createClassGroupAction(_: FormState, form: FormData): Prom
   const r = await attempt(name, async () => createClassGroup(await getDb(), me.id, classId, name, Number(size || 5)));
   if ("state" in r) return { ...r.state, extra: size };
   await record(await getDb(), me, "created a group");
-  revalidatePath(`/classes/${classId}`);
+  revalidatePath("/[side]/classes/[id]", "page");
   return {};
 }
 
@@ -186,7 +184,7 @@ export async function manageClassAction(_: FormState, form: FormData): Promise<F
     }
   });
   if ("ok" in r) await record(await getDb(), me, CLASS_CHANGES[text(form, "change")]);
-  revalidatePath(`/classes/${classId}`);
+  revalidatePath("/[side]/classes/[id]", "page");
   return "state" in r ? r.state : {};
 }
 
@@ -211,8 +209,8 @@ export async function superviseAction(_: FormState, form: FormData): Promise<For
     }
   });
   if ("ok" in r) await record(await getDb(), me, r.ok);
-  revalidatePath("/dashboard");
+  revalidatePath("/[side]/dashboard", "page");
   if ("state" in r) return r.state;
-  if (text(form, "change") === "delete-school") redirect("/dashboard");
+  if (text(form, "change") === "delete-school") redirect("/admin/dashboard");
   return {};
 }

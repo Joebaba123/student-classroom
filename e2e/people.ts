@@ -21,7 +21,7 @@ export async function getId(page: Page, entrance: string, name: string, code?: s
 /** Opens a school as a new super admin. */
 export async function adminAt(page: Page, school: string) {
   await getId(page, "/admin", "Admin Sampleton", "LOCAL-SUPER-ADMIN");
-  await page.goto("/dashboard");
+  await page.goto("/admin/dashboard");
   await page.getByRole("list", { name: "Schools" }).getByRole("listitem", { name: school, exact: true }).getByRole("link", { name: "Open" }).click();
   await expect(page.getByRole("heading", { name: school, exact: true })).toBeVisible();
 }
