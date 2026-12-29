@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import "@fontsource-variable/figtree";
 import "@fontsource-variable/source-serif-4";
-import { ProblemReporter } from "@/components/live";
+import { AltClicks, ProblemReporter } from "@/components/live";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 export default function Layout({ children }: { children: ReactNode }) {
   return (
     <html lang="en">
-      <body>{children}<ProblemReporter /></body>
+      <body>{children}<ProblemReporter /><AltClicks /></body>
     </html>
   );
 }

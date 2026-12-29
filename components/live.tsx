@@ -59,3 +59,20 @@ export function CopyButton({ text, children }: { text: string; children: string 
     }}>{said || children}</button>
   );
 }
+
+/** With Alt held or stuck, browsers save a link's page as a file. This opens it as usual instead. */
+export function AltClicks() {
+  const router = useRouter();
+  useEffect(() => {
+    const onClick = (e: MouseEvent) => {
+      if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return;
+      const link = e.target instanceof Element ? e.target.closest("a") : null;
+      if (!link || link.origin !== location.origin) return;
+      e.preventDefault();
+      router.push(link.pathname + link.search + link.hash);
+    };
+    document.addEventListener("click", onClick, true);
+    return () => document.removeEventListener("click", onClick, true);
+  }, [router]);
+  return null;
+}
