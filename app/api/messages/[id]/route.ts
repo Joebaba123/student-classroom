@@ -26,6 +26,8 @@ async function act(db: Db, me: number, chat: number, data: Record<string, unknow
 }
 
 async function handle(req: Request, { params }: Context, change: boolean) {
+  // Browsers say where a request comes from. Other sites may not write here.
+  if (change && (req.headers.get("sec-fetch-site") ?? "same-origin") !== "same-origin") return new Response(null, { status: 403 });
   const me = await currentStudent();
   if (!me) return Response.json({ error: "Sign in again to keep chatting." }, { status: 401 });
   const id = toId((await params).id);

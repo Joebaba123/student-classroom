@@ -1,5 +1,5 @@
 import type { Db, Queryable } from "./db";
-import { UserError } from "./errors";
+import { UserError, WrongGuess } from "./errors";
 
 export interface ClassInfo {
   id: number;
@@ -27,7 +27,7 @@ export async function joinClass(db: Db, studentId: number, rawCode: string): Pro
        where replace(code, '-', '') = $1 and school_id = (select school_id from students where id = $2) for share`,
       [code, studentId],
     );
-    if (!cls) throw new UserError("No class at your school uses that code. Check it with your teacher.");
+    if (!cls) throw new WrongGuess("No class at your school uses that code. Check it with your teacher.");
     const [who] = await q.query<{ role: string; removed: boolean }>(
       `select role, exists (select 1 from class_removals where class_id = $1 and student_id = $2) as removed
        from students where id = $2`,

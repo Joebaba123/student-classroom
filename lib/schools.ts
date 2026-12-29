@@ -1,6 +1,6 @@
 import { isAdminCode, randomCode, register, type Role, type Student } from "./accounts";
 import type { Db, Queryable } from "./db";
-import { UserError } from "./errors";
+import { UserError, WrongGuess } from "./errors";
 import { requireSupervisor } from "./supervising";
 
 export interface School {
@@ -141,7 +141,7 @@ export async function cancelInvite(db: Db, supervisorId: number, inviteId: numbe
 }
 
 /** The code typed at sign-up wasn't right. A separate kind, so that repeated guesses can be noticed. */
-export class WrongCode extends UserError {}
+export class WrongCode extends WrongGuess {}
 
 /** Signs up staff, who need a code made for them. Students sign up in lib/students.ts. */
 export async function signUp(db: Db, role: Exclude<Role, "student">, school: School | undefined, name: string, password: string, typedCode: string): Promise<Student> {

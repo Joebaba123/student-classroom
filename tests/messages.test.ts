@@ -14,7 +14,7 @@ let ana: number, ben: number, outsider: number, classId: number;
 beforeAll(async () => void (db = await testDb()));
 beforeEach(async () => {
   [ana, ben, outsider] = await Promise.all(
-    ["Fake Ana", "Fake Ben", "Fake Outsider"].map(async (n) => (await register(db, n, "password1")).id),
+    ["Fake Ana", "Fake Ben", "Fake Outsider"].map(async (n) => (await register(db, n, "plum-river-9")).id),
   );
   classId = (await joinClass(db, ana, "MATH-7K2")).id;
   await joinClass(db, ben, "MATH-7K2");
@@ -88,11 +88,11 @@ async function groupChat() {
 const lastOf = async (who: number, chat: number) => (await readMessages(db, who, chat)).at(-1)!;
 
 test("anyone can write to their own school's staff, but not to another school's", async () => {
-  const teacher = (await register(db, "Ms. Fake Contact", "password1", "teacher")).id;
-  const head = (await register(db, "Head Fake Contact", "password1", "principal")).id;
-  const admin = (await register(db, "Admin Fake", "password1", "admin")).id;
+  const teacher = (await register(db, "Ms. Fake Contact", "plum-river-9", "teacher")).id;
+  const head = (await register(db, "Head Fake Contact", "plum-river-9", "principal")).id;
+  const admin = (await register(db, "Admin Fake", "plum-river-9", "admin")).id;
   const other = await addSchool(db, admin, `Fake Far ${ana}`);
-  const far = (await register(db, "Ms. Far", "password1", "teacher", other.id)).id;
+  const far = (await register(db, "Ms. Far", "plum-river-9", "teacher", other.id)).id;
   const staff = (await listStaff(db, outsider)).map((s) => s.id);
   expect(staff).toEqual(expect.arrayContaining([teacher, head]));
   expect(staff).not.toContain(far);
@@ -165,7 +165,7 @@ test("a random pick is a member, and typing one doesn't fake it", async () => {
 });
 
 test("in a class chat only the teacher runs polls, pins and picks, and can delete any message", async () => {
-  const teacher = (await register(db, "Ms. Fake Lead", "password1", "teacher")).id;
+  const teacher = (await register(db, "Ms. Fake Lead", "plum-river-9", "teacher")).id;
   const cls = await createClass(db, teacher, "Fake Leading", "");
   await joinClass(db, ana, (await getTaught(db, teacher, cls))!.code);
   const chat = await openClassChat(db, ana, cls);
@@ -183,7 +183,7 @@ test("a chat's messages can't be reached through another chat", async () => {
   const mine = await openDirectChat(db, ana, ben);
   await sendMessage(db, ana, mine, "private words");
   const { id } = await lastOf(ana, mine);
-  const elsewhere = await openDirectChat(db, outsider, (await register(db, "Ms. Fake Else", "password1", "teacher")).id);
+  const elsewhere = await openDirectChat(db, outsider, (await register(db, "Ms. Fake Else", "plum-river-9", "teacher")).id);
   await expect(react(db, outsider, elsewhere, id, "👍")).rejects.toThrow("was deleted");
   await expect(vote(db, outsider, elsewhere, id, 1)).rejects.toThrow("was deleted");
   await expect(react(db, outsider, mine, id, "👍")).rejects.toThrow("not a member");

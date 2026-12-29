@@ -48,6 +48,7 @@ export async function Shell({ children, wide, sections }: { children: ReactNode;
     <>
       <p><strong>{me.name}</strong></p>
       <p>{about || ENTRANCES[me.role].noun}</p>
+      <p className="keep"><Link href={`/${me.role}/security`}>Password and security</Link></p>
       <form action={signOutAction}><button>Sign out</button></form>
     </>
   );

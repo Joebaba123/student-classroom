@@ -8,13 +8,13 @@ let db: Db;
 let admin: number;
 beforeAll(async () => {
   db = await testDb();
-  admin = (await register(db, "Admin Fake", "password1", "admin")).id;
+  admin = (await register(db, "Admin Fake", "plum-river-9", "admin")).id;
 });
 afterAll(() => db.close());
 const person = async (id: number) => (await watch(db, admin)).people.find((p) => p.id === id)!;
 
 test("people are online while a page is open, and offline after leaving or signing out", async () => {
-  const kid = await register(db, "Fake Online", "password1");
+  const kid = await register(db, "Fake Online", "plum-river-9");
   expect(await person(kid.id)).toMatchObject({ online: false, last_seen_at: null });
   const token = await createSession(db, kid.id);
   expect((await studentForToken(db, token))!.stale).toBe(true);
@@ -31,7 +31,7 @@ test("people are online while a page is open, and offline after leaving or signi
 });
 
 test("activity is listed newest first, without repeating chatter", async () => {
-  const kid = await register(db, "Fake Busy", "password1");
+  const kid = await register(db, "Fake Busy", "plum-river-9");
   await record(db, kid, "signed in");
   for (let i = 0; i < 3; i++) await record(db, kid, "is sending messages", { quietMinutes: 5 });
   const mine = (await watch(db, admin)).activity.filter((a) => a.actor.startsWith("Fake Busy"));
@@ -68,7 +68,7 @@ test("likely causes are explained", async () => {
 });
 
 test("repeated wrong passwords and codes raise a warning", async () => {
-  const kid = await register(db, "Fake Target", "password1");
+  const kid = await register(db, "Fake Target", "plum-river-9");
   for (let i = 0; i < 4; i++) await recordWrongPassword(db, kid.student_no);
   expect((await watch(db, admin)).warnings).toEqual([]);
   await recordWrongPassword(db, kid.student_no);
@@ -87,7 +87,7 @@ test("a flood of invented browser errors stops being stored", async () => {
 });
 
 test("only the super admin can watch", async () => {
-  const head = (await register(db, "Head Fake", "password1", "principal")).id;
+  const head = (await register(db, "Head Fake", "plum-river-9", "principal")).id;
   await expect(watch(db, head)).rejects.toThrow("Only the principal");
   await expect(markFixed(db, head, 1)).rejects.toThrow("Only the principal");
 });

@@ -6,7 +6,7 @@ import { register, testDb } from "./helpers";
 
 let db: Db;
 let me: number;
-const student = async () => (await register(db, "Fake Student", "password1")).id;
+const student = async () => (await register(db, "Fake Student", "plum-river-9")).id;
 beforeAll(async () => void (db = await testDb()));
 beforeEach(async () => void (me = await student()));
 afterAll(() => db.close());

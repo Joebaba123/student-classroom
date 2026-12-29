@@ -1,7 +1,8 @@
 import { createHash, randomBytes, randomInt, scrypt, timingSafeEqual } from "node:crypto";
 import type { Db, Queryable } from "./db";
-import { UserError } from "./errors";
+import { UserError, WrongGuess } from "./errors";
 import type { Level } from "./levels";
+import { checkPassword } from "./passwords";
 import { ENTRANCES } from "./roles";
 
 export type Role = "student" | "teacher" | "principal" | "admin";
@@ -79,8 +80,7 @@ async function passwordMatches(password: string, stored: string): Promise<boolea
 export async function register(db: Queryable, rawName: string, password: string, role: Role, schoolId: number | null): Promise<Student> {
   const name = rawName.trim().replace(/\s+/g, " ");
   if (!name || name.length > 60) throw new UserError("Enter a name of 1 to 60 characters.");
-  if (password.length < 8 || password.length > 128)
-    throw new UserError("Use a password of 8 to 128 characters.");
+  checkPassword(password, name);
   const hash = await hashPassword(password);
   for (let attempt = 0; attempt < 5; attempt++) {
     const [student] = await db.query<Student>(
@@ -93,31 +93,55 @@ export async function register(db: Queryable, rawName: string, password: string,
   throw new Error("Could not find an unused ID.");
 }
 
+/**
+ * Whether this is the account's password. The try is counted before checking, so
+ * that many guesses sent at the same moment can't get past the lock.
+ */
+async function tryPassword(db: Db, id: number | undefined, password: string): Promise<boolean> {
+  const [row] = id === undefined ? [] : await db.query<{ password_hash: string }>(
+    `update students set
+       locked_until = case when failed_logins + 1 >= $2 then now() + interval '15 minutes' end,
+       failed_logins = case when failed_logins + 1 >= $2 then 0 else failed_logins + 1 end
+     where id = $1 and coalesce(locked_until < now(), true) returning password_hash`,
+    [id, MAX_FAILURES],
+  );
+  const ok = await passwordMatches(password.slice(0, 128), row?.password_hash ?? "!");
+  if (id !== undefined && !row) throw new UserError("Too many wrong passwords. Try again in 15 minutes.");
+  if (ok) await db.query("update students set failed_logins = 0, locked_until = null where id = $1", [id]);
+  return ok;
+}
+
+/** Replaces the password and signs the person out everywhere. */
+export async function changePassword(db: Db, id: number, current: string, next: string): Promise<void> {
+  const [me] = await db.query<{ name: string }>("select name from students where id = $1", [id]);
+  if (!me) throw new UserError("That account no longer exists.");
+  checkPassword(next, me.name);
+  if (current === next) throw new UserError("Choose a password that is different from the one you have now.");
+  if (!(await tryPassword(db, id, current))) throw new WrongGuess("That isn't your current password.");
+  const hash = await hashPassword(next);
+  await db.tx(async (q) => {
+    await q.query("update students set password_hash = $2 where id = $1", [id, hash]);
+    await q.query("delete from sessions where student_id = $1", [id]);
+  });
+}
+
+export async function endAllSessions(db: Db, id: number): Promise<void> {
+  await db.query("delete from sessions where student_id = $1", [id]);
+}
+
+export async function countSessions(db: Db, id: number): Promise<number> {
+  const [{ n }] = await db.query<{ n: number }>("select count(*)::int as n from sessions where student_id = $1 and expires_at > now()", [id]);
+  return n;
+}
+
 export async function signIn(db: Db, typedNo: string, password: string, role: Role, schoolId: number | null): Promise<Student> {
   const studentNo = normalizeStudentNo(typedNo, role);
   if (!studentNo.startsWith(ENTRANCES[role].prefix)) throw new UserError(`That isn't a ${ENTRANCES[role].noun} ID. Go back and choose your own kind of ID.`);
-  const [row] = await db.query<Student & { password_hash: string; locked: boolean }>(
-    `select id, student_no, name, role, school_id, password_hash, coalesce(locked_until > now(), false) as locked
-     from students where student_no = $1`,
-    [studentNo],
-  );
-  const ok = await passwordMatches(password.slice(0, 128), row?.password_hash ?? "!");
-  if (row?.locked) throw new UserError("Too many wrong passwords. Try again in 15 minutes.");
-  if (!row || !ok) {
-    if (row)
-      await db.query(
-        `update students set
-           locked_until = case when failed_logins + 1 >= $2 then now() + interval '15 minutes' end,
-           failed_logins = case when failed_logins + 1 >= $2 then 0 else failed_logins + 1 end
-         where id = $1`,
-        [row.id, MAX_FAILURES],
-      );
-    throw new UserError("That ID and password don't match.");
-  }
+  const [row] = await db.query<Student>("select id, student_no, name, role, school_id from students where student_no = $1", [studentNo]);
+  if (!(await tryPassword(db, row?.id, password)) || !row) throw new WrongGuess("That ID and password don't match.");
   // Said only after the right password, so it gives nothing away to a guesser.
   if (row.school_id !== schoolId) throw new UserError("That ID belongs to a different school. Go back and choose your own school.");
-  await db.query("update students set failed_logins = 0, locked_until = null where id = $1", [row.id]);
-  return { id: row.id, student_no: row.student_no, name: row.name, role: row.role, school_id: row.school_id };
+  return row;
 }
 
 // Only a hash is stored, so a leaked sessions table cannot be used to sign in.
