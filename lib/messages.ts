@@ -33,6 +33,10 @@ export interface Conversation {
   leads: boolean;
   /** For direct chats. */
   other_role: Role | null;
+  /** A group chat seen by the class's teacher, who can read it but isn't in it. */
+  watching: boolean;
+  /** A group chat whose class has a teacher who can read it. Its members are told. */
+  watched: boolean;
 }
 export interface ConversationSummary extends Conversation {
   last_body: string | null;
@@ -42,7 +46,8 @@ export interface ConversationSummary extends Conversation {
 
 const PAGE = 50;
 
-// The single rule for who may read or write a conversation: $1 is the student.
+// The single rule for who may read a conversation: $1 is the student. They may
+// also write in it, unless they are only watching.
 const VISIBLE = `
   select v.id,
     case when v.class_id is not null then 'class' when v.group_id is not null then 'group' else 'direct' end as kind,
@@ -50,7 +55,8 @@ const VISIBLE = `
     case when v.class_id is not null then 'Class chat' when v.group_id is not null then gc.name || ' group'
       when other.role = 'student' then coalesce(nullif(concat_ws(' · ', other.year_level, op.short), ''), 'Student')
       else initcap(other.role) end as subtitle,
-    (v.class_id is null or c.teacher_id = $1) as leads, other.role as other_role
+    coalesce(c.teacher_id = $1, v.class_id is null and gc.teacher_id is distinct from $1) as leads, other.role as other_role,
+    coalesce(gc.teacher_id = $1, false) as watching, gc.teacher_id is not null as watched
   from conversations v
   left join classes c on c.id = v.class_id
   left join groups g on g.id = v.group_id
@@ -59,7 +65,7 @@ const VISIBLE = `
   left join programs op on op.id = other.program_id
   where v.student_a = $1 or v.student_b = $1
     or exists (select 1 from enrollments e where e.class_id = v.class_id and e.student_id = $1)
-    or c.teacher_id = $1
+    or c.teacher_id = $1 or gc.teacher_id = $1
     or exists (select 1 from group_members m where m.group_id = v.group_id and m.student_id = $1)`;
 
 /** Undefined when it doesn't exist or the student isn't part of it. */
@@ -79,9 +85,31 @@ export function listConversations(db: Db, studentId: number): Promise<Conversati
        select m.id, m.body, s.name as sender from messages m join students s on s.id = m.sender_id
        where m.conversation_id = t.id order by m.id desc limit 1
      ) last on true
+     where not t.watching
      order by last.id desc nulls last, t.id`,
     [studentId],
   );
+}
+
+export interface UnreadSummary {
+  unread: number;
+  latest: { id: number; message: number; kind: Conversation["kind"]; title: string; sender: string } | null;
+}
+
+/** How many messages wait for this person, and the newest. Leaves out one chat, and groups a teacher only watches. */
+export async function unreadSummary(db: Db, studentId: number, exceptId = 0): Promise<UnreadSummary> {
+  const rows = await db.query<NonNullable<UnreadSummary["latest"]> & { unread: number }>(
+    `select t.id, m.id as message, t.kind, t.title, s.name as sender, (count(*) over ())::int as unread
+     from (${VISIBLE}) t
+     left join conversation_reads r on r.conversation_id = t.id and r.student_id = $1
+     join messages m on m.conversation_id = t.id and m.sender_id <> $1 and m.id > coalesce(r.last_message_id, 0)
+     join students s on s.id = m.sender_id
+     where not t.watching and t.id <> $2 order by m.id desc limit 1`,
+    [studentId, exceptId],
+  );
+  if (!rows.length) return { unread: 0, latest: null };
+  const { unread, ...latest } = rows[0];
+  return { unread, latest };
 }
 
 async function findOrCreate(db: Db, studentId: number, column: "class_id" | "group_id", id: number): Promise<number> {
@@ -89,7 +117,8 @@ async function findOrCreate(db: Db, studentId: number, column: "class_id" | "gro
     column === "class_id"
       ? `select 1 from enrollments where class_id = $1 and student_id = $2
          union all select 1 from classes where id = $1 and teacher_id = $2`
-      : "select 1 from group_members where group_id = $1 and student_id = $2",
+      : `select 1 from group_members where group_id = $1 and student_id = $2
+         union all select 1 from groups g join classes c on c.id = g.class_id where g.id = $1 and c.teacher_id = $2`,
     [id, studentId],
   );
   if (!member.length) throw new UserError("You're not a member of that chat.");
@@ -205,6 +234,7 @@ function change<T>(db: Db, studentId: number, conversationId: number, fn: (q: Qu
     const [row] = await q.query<{ revision: number }>("update conversations set revision = revision + 1 where id = $1 returning revision", [conversationId]);
     const chat = row && (await getConversation(q, studentId, conversationId));
     if (!chat) throw new UserError(NOT_MEMBER);
+    if (chat.watching) throw new UserError("You can read this group's chat, but not write in it.");
     return fn(q, chat, row.revision);
   });
 }

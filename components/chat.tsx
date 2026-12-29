@@ -39,32 +39,32 @@ function PollMaker({ act, close }: { act: Act; close: () => void }) {
   );
 }
 
-function PollResult({ m, act }: { m: Message; act: Act }) {
+function PollResult({ m, act, readOnly }: { m: Message; act: Act; readOnly: boolean }) {
   const choices = m.choices ?? [];
   const total = choices.reduce((n, c) => n + c.votes, 0);
   return (
     <div className="poll" role="group" aria-label={`Poll: ${m.body}`}>
       <strong>{m.body}</strong>
       {choices.map((c, i) => (
-        <button key={i} type="button" className="choice" aria-pressed={c.mine} onClick={() => void act({ do: "vote", message: m.id, choice: i + 1 })}>
+        <button key={i} type="button" className="choice" aria-pressed={c.mine} disabled={readOnly} onClick={() => void act({ do: "vote", message: m.id, choice: i + 1 })}>
           <span className="bar" style={{ width: `${total ? (c.votes / total) * 100 : 0}%` }} />
           <span>{c.text}</span><span>{c.votes}</span>
         </button>
       ))}
-      <span className="note">{total} {total === 1 ? "vote" : "votes"}. Tap a choice to vote or change your vote.</span>
+      <span className="note">{total} {total === 1 ? "vote" : "votes"}{!readOnly && ". Tap a choice to vote or change your vote."}</span>
     </div>
   );
 }
 
-function Body({ m, act }: { m: Message; act: Act }) {
+function Body({ m, act, readOnly }: { m: Message; act: Act; readOnly: boolean }) {
   if (m.deleted) return <p className="gone">{m.body}</p>;
-  if (m.kind === "poll") return <PollResult m={m} act={act} />;
+  if (m.kind === "poll") return <PollResult m={m} act={act} readOnly={readOnly} />;
   if (m.kind === "pick") return <p className="pick"><span aria-hidden="true">🎲 </span>Picked at random: <strong>{m.body}</strong></p>;
   return <p className={isBigEmoji(m.body) ? "big" : undefined}>{m.body}</p>;
 }
 
-export function Chat({ id, side, me, initial, intro, kind, leads }: {
-  id: number; side: string; me: number; initial: ChatUpdate; intro: string; kind: Conversation["kind"]; leads: boolean;
+export function Chat({ id, side, me, initial, intro, kind, leads, readOnly }: {
+  id: number; side: string; me: number; initial: ChatUpdate; intro: string; kind: Conversation["kind"]; leads: boolean; readOnly: boolean;
 }) {
   const [messages, setMessages] = useState(initial.messages);
   const [pinned, setPinned] = useState(initial.pinned);
@@ -166,16 +166,16 @@ export function Chat({ id, side, me, initial, intro, kind, leads }: {
         </section>
       )}
       <ol className="chat-list" ref={list} aria-live="polite" aria-label="Messages" tabIndex={0}>
-        {messages.length === 0 && <li className="empty">No messages yet. {intro ? "Your introduction is ready below." : "Say hello."}</li>}
+        {messages.length === 0 && <li className="empty">No messages yet. {intro ? "Your introduction is ready below." : !readOnly && "Say hello."}</li>}
         {messages.map((m, i) => (
           <li key={m.id} className={m.sender_id === me ? "msg mine" : "msg"}>
             {m.sender_id !== me && messages[i - 1]?.sender_id !== m.sender_id && <span className="msg-from">{m.sender}</span>}
             {m.reply && <blockquote><strong>{m.reply.sender}</strong> {m.reply.body}</blockquote>}
-            <Body m={m} act={act} />
+            <Body m={m} act={act} readOnly={readOnly} />
             {m.reactions.length > 0 && (
               <div className="reactions">
                 {m.reactions.map((r) => (
-                  <button key={r.emoji} type="button" aria-pressed={r.mine} title={r.names.join(", ")}
+                  <button key={r.emoji} type="button" aria-pressed={r.mine} disabled={readOnly} title={r.names.join(", ")}
                     aria-label={`${r.emoji} from ${r.names.join(", ")}`} onClick={() => void act({ do: "react", message: m.id, emoji: r.emoji })}>
                     {r.emoji} {r.names.length}
                   </button>
@@ -187,7 +187,7 @@ export function Chat({ id, side, me, initial, intro, kind, leads }: {
               <time dateTime={m.created_at} suppressHydrationWarning>
                 {new Date(m.created_at).toLocaleTimeString("en-PH", { hour: "numeric", minute: "2-digit" })}
               </time>
-              {!m.deleted && (
+              {!m.deleted && !readOnly && (
                 <button type="button" className="more" aria-expanded={open === m.id} aria-label={`Options for the message from ${m.sender_id === me ? "you" : m.sender}`}
                   onClick={() => setOpen(open === m.id ? 0 : m.id)}>React or reply</button>
               )}
@@ -224,15 +224,15 @@ export function Chat({ id, side, me, initial, intro, kind, leads }: {
           <button type="button" className="textlink" onClick={() => setReplyTo(undefined)}>Cancel reply</button>
         </p>
       )}
-      <form className="composer" onSubmit={(e) => { e.preventDefault(); void send(); }}>
+      {!readOnly && <form className="composer" onSubmit={(e) => { e.preventDefault(); void send(); }}>
         <textarea ref={box} aria-label="Message" placeholder="Write a message" rows={1} maxLength={2000} value={draft}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void send(); }
           }} />
         <button className="button" disabled={sending || !draft.trim()}>Send</button>
-      </form>
-      <div className="tools">
+      </form>}
+      {!readOnly && <div className="tools">
         <button type="button" aria-expanded={tool === "emoji"} onClick={() => setTool(tool === "emoji" ? "" : "emoji")}>Emoji</button>
         {canRun && (
           <>
@@ -240,7 +240,7 @@ export function Chat({ id, side, me, initial, intro, kind, leads }: {
             <button type="button" onClick={() => void act({ do: "pick" })}>Pick a student at random</button>
           </>
         )}
-      </div>
+      </div>}
     </div>
   );
 }

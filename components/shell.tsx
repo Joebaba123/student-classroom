@@ -4,10 +4,11 @@ import { signOutAction } from "@/app/actions";
 import type { Role } from "@/lib/accounts";
 import { ENTRANCES } from "@/lib/roles";
 import { getDb } from "@/lib/db";
-import { listConversations } from "@/lib/messages";
+import { unreadSummary } from "@/lib/messages";
 import { requireStudent } from "@/lib/session";
 import { Presence } from "./live";
 import { NavLink } from "./nav";
+import { MessagesLink } from "./notifications";
 
 /** The site's crest: a shield with an open book. */
 export function Crest() {
@@ -35,18 +36,16 @@ export async function Shell({ children }: { children: ReactNode }) {
   const me = await requireStudent();
   const chats = me.role !== "admin";
   // The super admin's page must open even when the messages are what is broken.
-  const unread = !chats ? 0 : (await listConversations(await getDb(), me.id)).reduce((n, c) => n + c.unread, 0);
+  const unread = chats ? await unreadSummary(await getDb(), me.id) : undefined;
   return (
     <>
       <header className="topbar">
         <Link href={`/${me.role}/dashboard`} className="brand"><Crest /><span>{me.school ?? "Student Classroom"}{me.role !== "student" && <span className="mark">{ENTRANCES[me.role].noun}</span>}</span></Link>
         <nav>
-          {chats && (
+          {unread && (
             <>
               <NavLink href={`/${me.role}/dashboard`} also={`/${me.role}/classes`}>{me.role === "principal" ? "School" : "Classes"}</NavLink>
-              <NavLink href={`/${me.role}/messages`}>
-                Messages{unread > 0 && <span className="badge" aria-label={`${unread} unread`}>{unread}</span>}
-              </NavLink>
+              <MessagesLink side={me.role} initial={unread} />
               <NavLink href={`/${me.role}/contact`}>{me.role === "principal" ? "Teachers" : "Contact staff"}</NavLink>
             </>
           )}

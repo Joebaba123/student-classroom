@@ -19,7 +19,7 @@ For tests and conventions see [CLAUDE.md](CLAUDE.md). For releases and rollback 
 
 ## Not in this version
 
-- Teacher access to group chats and to other people's direct messages.
+- Reading other people's direct messages.
 - Moving an account to another school.
 - Alerts. The super admin sees problems by opening `/dashboard`; if the whole site or its database is down, look at the logs in Vercel instead.
 - Password reset. A student who forgets their password needs a new ID.
