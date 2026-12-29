@@ -14,6 +14,7 @@ import { getDb } from "@/lib/db";
 import { studies } from "@/lib/levels";
 import { toId } from "@/lib/params";
 import { supervisedSchool } from "@/lib/schools";
+import { HOME } from "@/lib/sections";
 import { requireStudent } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Dashboard" };
@@ -31,8 +32,8 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   if (me.role === "teacher") return <TeacherDashboard me={me} />;
   const classes = await listClasses(await getDb(), me.id);
   return (
-    <Shell>
-      <Sections items={[{ id: "classes", label: "My classes" }, { id: "join", label: "Join a class" }, { id: "id", label: "My ID" }]}>
+    <Shell sections={HOME.student}>
+      <Sections items={HOME.student}>
         <section><Part of="classes">
           <h1>My classes</h1>
           {classes.length === 0 ? (

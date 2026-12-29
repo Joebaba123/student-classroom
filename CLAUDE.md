@@ -26,7 +26,7 @@ Many schools share one site. In each, teachers create classes and share the code
 - `npm run build && npm run test:e2e`: browser tests, which use the built app.
 
 ## Layout
-- `components/sections.tsx`: pages with two columns on a wide screen show one `Part` at a time on a phone.
+- `components/sections.tsx`: pages with two columns on a wide screen show one `Part` at a time on a phone, chosen in the Menu beside the school name. Pass the same `sections` to `Shell` and `Sections`.
 - `lib/`: all rules and SQL. Throw `UserError` for messages students should see.
 - `app/`: pages, plus server actions in `app/actions.ts`. `components/`: shared UI.
 - `docs/release.md`: setup, releases and rollback.

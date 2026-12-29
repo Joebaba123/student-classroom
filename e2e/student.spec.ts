@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { getId as signUp, SAMPLE, section } from "./people";
+import { getId as signUp, SAMPLE, section, signOut } from "./people";
 
 const getId = (page: Page, name: string) => signUp(page, `${SAMPLE}/student`, name);
 
@@ -22,7 +22,7 @@ test("get an ID, join a class, see it on the dashboard, sign back in", async ({ 
   await joinClass(page, "math-7k2");
   await expect(page.getByRole("heading", { name: "General Mathematics" })).toBeVisible();
 
-  await page.getByRole("button", { name: "Sign out" }).click();
+  await signOut(page);
   await expect(page.getByRole("link", { name: "Get a student ID" })).toBeVisible();
   await page.goto("/student/dashboard");
   await expect(page).toHaveURL(/\/$/);

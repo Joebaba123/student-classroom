@@ -1,20 +1,18 @@
 "use client";
 
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { createContext, use, useEffect, useRef, type MouseEvent, type ReactNode } from "react";
+import type { Role } from "@/lib/accounts";
+import { HOME, type Section } from "@/lib/sections";
 
 const Open = createContext<{ open: string; chosen: boolean; go: (id: string) => void }>({ open: "", chosen: false, go: () => {} });
 
-/**
- * A page in parts. A wide screen shows them all in two columns. A small one shows a row of
- * buttons and one part at a time. The address remembers which, so Back and refresh keep it.
- */
-export function Sections({ items, children }: { items: { id: string; label: string }[]; children: ReactNode }) {
+/** The address remembers the section, so Back and refresh keep it. */
+function useSection(items: Section[]) {
   const params = useSearchParams();
-  const box = useRef<HTMLDivElement>(null);
   const wanted = params.get("view");
   const chosen = items.some((i) => i.id === wanted);
-  const open = chosen ? wanted! : items[0].id;
   const address = (id: string) => {
     const next = new URLSearchParams(params);
     next.set("view", id);
@@ -22,25 +20,40 @@ export function Sections({ items, children }: { items: { id: string; label: stri
   };
   const go = (id: string) => {
     window.history.replaceState(null, "", address(id));
-    // From far down a long list, start the next part at its top.
-    if (box.current && box.current.getBoundingClientRect().top < 0) box.current.scrollIntoView();
+    window.scrollTo(0, 0);
   };
+  return { open: chosen ? wanted! : items[0].id, chosen, address, go };
+}
+
+/** A page in parts. A wide screen shows them all in two columns, and a small one shows the part chosen in the menu. */
+export function Sections({ items, children }: { items: Section[]; children: ReactNode }) {
+  return <Open value={useSection(items)}><div className="dash">{children}</div></Open>;
+}
+
+/** The menu beside the school's name on a small screen. `children` go at its end. */
+export function Menu({ side, items, children }: { side: Role; items?: Section[]; children: ReactNode }) {
+  const { open, address, go } = useSection(items ?? HOME[side]);
+  const list = useRef<HTMLDivElement>(null);
   const onClick = (e: MouseEvent, id: string) => {
     if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+    list.current?.hidePopover();
+    if (!items) return;
     e.preventDefault();
     go(id);
   };
   return (
-    <Open value={{ open, chosen, go }}>
-      <div className="dash" ref={box}>
-        <nav className="sections" aria-label="Sections">
-          {items.map((i) => (
-            <a key={i.id} href={address(i.id)} aria-current={i.id === open ? "true" : undefined} onClick={(e) => onClick(e, i.id)}>{i.label}</a>
+    <div className="menu">
+      <button type="button" className="menu-button" popoverTarget="menu">Menu</button>
+      <div id="menu" className="menu-list" popover="auto" ref={list}>
+        <nav aria-label="Sections">
+          {(items ?? HOME[side]).map((i) => (
+            <Link key={i.id} href={items ? address(i.id) : `/${side}/dashboard?view=${i.id}`} prefetch={false}
+              aria-current={items && i.id === open ? "true" : undefined} onClick={(e) => onClick(e, i.id)}>{i.label}</Link>
           ))}
         </nav>
         {children}
       </div>
-    </Open>
+    </div>
   );
 }
 

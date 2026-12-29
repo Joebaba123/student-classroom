@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { createClassAction, createClassGroupAction, manageClassAction, openChatAction } from "@/app/actions";
 import type { Me } from "@/lib/accounts";
 import { getDb } from "@/lib/db";
+import { HOME } from "@/lib/sections";
 import { getTaught, listTaught } from "@/lib/teaching";
 import { ButtonForm, FieldForm, PickForm } from "./forms";
 import { IdCard } from "./idcard";
@@ -14,8 +15,8 @@ const count = (n: number, thing: string) => `${n} ${thing}${n === 1 ? "" : "s"}`
 export async function TeacherDashboard({ me }: { me: Me }) {
   const classes = await listTaught(await getDb(), me.id);
   return (
-    <Shell>
-      <Sections items={[{ id: "classes", label: "My classes" }, { id: "new-class", label: "New class" }, { id: "id", label: "My ID" }]}>
+    <Shell sections={HOME.teacher}>
+      <Sections items={HOME.teacher}>
         <section><Part of="classes">
           <h1>Classes I teach</h1>
           {classes.length === 0 ? (
@@ -47,11 +48,16 @@ export async function TeacherDashboard({ me }: { me: Me }) {
   );
 }
 
+const CLASS = [
+  { id: "students", label: "Students" }, { id: "groups", label: "Groups" },
+  { id: "new-group", label: "New group" }, { id: "code", label: "Class code" },
+];
+
 export async function TeacherClass({ me, id }: { me: Me; id: number }) {
   const cls = await getTaught(await getDb(), me.id, id);
   if (!cls) notFound();
   return (
-    <Shell>
+    <Shell sections={CLASS}>
       <div className="titlebar">
         <div>
           <h1>{cls.name}</h1>
@@ -59,10 +65,7 @@ export async function TeacherClass({ me, id }: { me: Me; id: number }) {
         </div>
         <ButtonForm action={openChatAction} hidden={{ kind: "class", id: cls.id }} className="button">Open class chat</ButtonForm>
       </div>
-      <Sections items={[
-        { id: "students", label: "Students" }, { id: "groups", label: "Groups" },
-        { id: "new-group", label: "New group" }, { id: "code", label: "Code" },
-      ]}>
+      <Sections items={CLASS}>
         <ShowAdded count={cls.groups.length} from="new-group" to="groups" />
         <section>
           <Part of="students">

@@ -3,13 +3,28 @@ import { expect, type Browser, type Page } from "@playwright/test";
 export const SAMPLE = "/s/sample-high-school";
 export const newPage = async (browser: Browser) => (await browser.newContext()).newPage();
 
-/** On a small screen, opens one part of the page. A wide screen shows them all, so there is nothing to press. */
+/** On a small screen, opens the menu. A wide screen has none. */
+async function openMenu(page: Page): Promise<boolean> {
+  const button = page.locator(".menu-button");
+  await button.waitFor({ state: "attached" });
+  if (!(await button.isVisible())) return false;
+  await button.click();
+  return true;
+}
+
+/** Goes to one part of the page with the menu. A wide screen shows every part, so there is nothing to press. */
 export async function section(page: Page, name: string) {
-  const link = page.locator(".sections a").filter({ hasText: new RegExp(`^${name}( \\(\\d+\\))?$`) });
+  const link = page.locator(".menu-list a").filter({ hasText: new RegExp(`^${name}$`) });
   await link.waitFor({ state: "attached" });
-  if (!(await link.isVisible())) return;
+  if (!(await openMenu(page))) return;
   await link.click();
   await expect(link).toHaveAttribute("aria-current", "true");
+  await expect(link).toBeHidden();
+}
+
+export async function signOut(page: Page) {
+  await openMenu(page);
+  await page.getByRole("button", { name: "Sign out" }).click();
 }
 
 /** How the site shows a student's name: "Kiwi Sampleton" becomes "Sampleton, Kiwi". */

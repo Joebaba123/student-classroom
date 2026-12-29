@@ -3,6 +3,7 @@ import type { Me } from "@/lib/accounts";
 import { getDb } from "@/lib/db";
 import { allPrograms, programsAt } from "@/lib/programs";
 import { openInvites, type School } from "@/lib/schools";
+import { HOME } from "@/lib/sections";
 import { LIST_LIMIT, overview, type Person } from "@/lib/supervising";
 import { CodeMaker } from "./codes";
 import { ButtonForm, FieldForm } from "./forms";
@@ -80,14 +81,12 @@ export async function SchoolDashboard({ me, school, search }: { me: Me; school: 
   const none = <p className="empty">{search ? "Nothing matches your search." : "None yet."}</p>;
   const more = (shown: number) =>
     shown === LIST_LIMIT && <p className="note">Showing the first {LIST_LIMIT}. Search to find others.</p>;
+  const sections = admin
+    ? [{ id: "principals", label: "Principals" }, ...HOME.principal.filter((s) => s.id !== "id"), { id: "settings", label: "Settings" }]
+    : HOME.principal;
   return (
-    <Shell>
-      <Sections items={[
-        ...(admin ? [{ id: "principals", label: "Principals" }] : []),
-        { id: "teachers", label: "Teachers" }, { id: "students", label: "Students" }, { id: "classes", label: "Classes" },
-        { id: "codes", label: "Codes" }, { id: "courses", label: "Courses" },
-        admin ? { id: "settings", label: "Settings" } : { id: "id", label: "My ID" },
-      ]}>
+    <Shell sections={sections}>
+      <Sections items={sections}>
         <section>
           <div className="heading">
           {admin && <p><Link href="/admin/dashboard">Back to all schools</Link></p>}

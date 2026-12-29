@@ -3,6 +3,7 @@ import { superviseAction } from "@/app/actions";
 import type { Me } from "@/lib/accounts";
 import { getDb } from "@/lib/db";
 import { ENTRANCES } from "@/lib/roles";
+import { HOME } from "@/lib/sections";
 import { ACTIVITY_LIMIT, PEOPLE_LIMIT, watch } from "@/lib/watching";
 import { CodeMaker } from "./codes";
 import { ButtonForm, FieldForm } from "./forms";
@@ -25,7 +26,7 @@ export async function AdminDashboard({ me, search }: { me: Me; search: string })
   const sum = (key: "students" | "teachers") => schools.reduce((n, s) => n + s[key], 0);
   const wrong = warnings.length + problems.length;
   return (
-    <Shell>
+    <Shell sections={HOME.admin}>
       <AutoRefresh seconds={10} />
       <h1>All schools</h1>
       <dl className="figures">
@@ -35,10 +36,7 @@ export async function AdminDashboard({ me, search }: { me: Me; search: string })
         <div><dt>Teachers</dt><dd>{sum("teachers")}</dd></div>
         <div className={wrong ? "bad" : undefined}><dt>Problems</dt><dd>{wrong}</dd></div>
       </dl>
-      <Sections items={[
-        { id: "schools", label: "Schools" }, { id: "people", label: "People" }, { id: "problems", label: wrong ? `Problems (${wrong})` : "Problems" },
-        { id: "codes", label: "Codes" }, { id: "add-school", label: "Add school" }, { id: "activity", label: "Activity" },
-      ]}>
+      <Sections items={HOME.admin}>
         <ShowAdded count={schools.length} from="add-school" to="schools" />
         <section>
           <Part of="problems">

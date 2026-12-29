@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { adminAt, getId, getTeacher, makeCode, newPage, SAMPLE, section } from "./people";
+import { adminAt, getId, getTeacher, makeCode, newPage, SAMPLE, section, signOut } from "./people";
 
 test("a teacher shares a code, sees the student, messages them, and removes them", async ({ page, browser }) => {
   page.on("dialog", (d) => d.accept());
@@ -89,6 +89,13 @@ test("a class page shows one section at a time on a small screen, and keeps it",
   await expect(page.getByRole("listitem", { name: "Team Reed" })).toBeVisible();
   await expect(students).toBeHidden();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  // The messages page has no sections, so its menu leads to the dashboard's.
+  await page.goto("/teacher/messages");
+  await page.getByRole("button", { name: "Menu" }).click();
+  await page.getByRole("link", { name: "My ID" }).click();
+  await expect(page.locator(".idcard")).toBeVisible();
+  await page.goto("/teacher/dashboard");
+  await page.getByRole("link", { name: "Fake Sections" }).click();
   // A wide screen shows everything together.
   await page.setViewportSize({ width: 1280, height: 800 });
   await expect(students).toBeVisible();
@@ -184,7 +191,7 @@ test("one browser holds a super admin, a principal, a teacher and a student in s
   await expect(student).toHaveURL(/admin\/dashboard/);
   await student.goto("/");
   await expect(student.getByRole("list", { name: "Signed in on this browser" }).getByRole("listitem")).toHaveCount(4);
-  await teacher.getByRole("button", { name: "Sign out" }).click();
+  await signOut(teacher);
   await expect(teacher.getByRole("link", { name: "Get a teacher ID" })).toBeVisible();
   await student.goto("/student/dashboard");
   await expect(student.getByRole("link", { name: "Fake Tabs" })).toBeVisible();
