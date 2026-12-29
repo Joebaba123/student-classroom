@@ -9,11 +9,11 @@ import { register, signIn, testDb } from "./helpers";
 
 let db: Db;
 let teacher: number, rival: number, ana: number, classId: number, code: string;
-const student = async (name = "Fake Student") => (await register(db, name, "password1")).id;
+const student = async (name = "Fake Student") => (await register(db, name, "plum-river-9")).id;
 beforeAll(async () => void (db = await testDb()));
 beforeEach(async () => {
-  teacher = (await register(db, "Ms. Fake Teacher", "password1", "teacher")).id;
-  rival = (await register(db, "Mr. Fake Rival", "password1", "teacher")).id;
+  teacher = (await register(db, "Ms. Fake Teacher", "plum-river-9", "teacher")).id;
+  rival = (await register(db, "Mr. Fake Rival", "plum-river-9", "teacher")).id;
   ana = await student("Fake Ana");
   classId = await createClass(db, teacher, "  Fake   Biology ", "Mon, 9:00 AM");
   code = (await getTaught(db, teacher, classId))!.code;
@@ -21,11 +21,11 @@ beforeEach(async () => {
 afterAll(() => db.close());
 
 test("teachers get their own kind of ID and can sign in with it", async () => {
-  const t = await register(db, "Ms. Fake", "password1", "teacher");
+  const t = await register(db, "Ms. Fake", "plum-river-9", "teacher");
   expect(t.student_no).toMatch(/^TC-\w{6}$/);
-  expect((await signIn(db, t.student_no.toLowerCase().replace("-", " "), "password1", "teacher")).role).toBe("teacher");
-  await expect(signIn(db, t.student_no, "password1")).rejects.toThrow("isn't a student ID");
-  await expect(signIn(db, "SC-AAAA22", "password1", "teacher")).rejects.toThrow("isn't a teacher ID");
+  expect((await signIn(db, t.student_no.toLowerCase().replace("-", " "), "plum-river-9", "teacher")).role).toBe("teacher");
+  await expect(signIn(db, t.student_no, "plum-river-9")).rejects.toThrow("isn't a student ID");
+  await expect(signIn(db, "SC-AAAA22", "plum-river-9", "teacher")).rejects.toThrow("isn't a teacher ID");
 });
 
 test("a new class has a code that lets students in, and lists them", async () => {

@@ -34,6 +34,9 @@ export const currentStudent = cache(async (named?: Role): Promise<Me | undefined
   return undefined;
 });
 
+/** A name for the internet connection being used. Vercel sets this itself, so a visitor can't fake it. */
+export const connection = async () => (await headers()).get("x-real-ip") ?? "unknown";
+
 /** Everyone signed in on this browser, at most one per side. */
 export async function signedIn(): Promise<Me[]> {
   return (await Promise.all(SIDES.map((side) => currentStudent(side)))).filter((me) => me !== undefined);

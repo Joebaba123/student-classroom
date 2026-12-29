@@ -2,10 +2,11 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { normalizeStudentNo, signIn, type Role } from "@/lib/accounts";
+import { changePassword, endAllSessions, normalizeStudentNo, signIn, type Role } from "@/lib/accounts";
 import { createGroup, joinClass, joinGroup, leaveGroup } from "@/lib/classes";
 import { getDb, type Db } from "@/lib/db";
-import { UserError } from "@/lib/errors";
+import { UserError, WrongGuess } from "@/lib/errors";
+import { limited } from "@/lib/limits";
 import { openClassChat, openDirectChat, openGroupChat } from "@/lib/messages";
 import { toId } from "@/lib/params";
 import { setPrograms } from "@/lib/programs";
@@ -14,7 +15,7 @@ import { addSchool, cancelInvite, createInvite, deleteSchool, findSchool, rename
 import { signUpStudent, updateStudent, type StudentForm } from "@/lib/students";
 import { deleteAccount, deleteClass } from "@/lib/supervising";
 import { allowBack, changeCode, createClass, createClassGroup, deleteClassChat, deleteGroup, removeStudent, setGroup } from "@/lib/teaching";
-import { requireStudent, startSession, stopSession } from "@/lib/session";
+import { connection, requireStudent, startSession, stopSession } from "@/lib/session";
 import { markFixed, record, recordWrongPassword } from "@/lib/watching";
 
 export interface FormState {
@@ -65,7 +66,7 @@ export async function signUpAction(_: FormState, form: FormData): Promise<FormSt
   if (role === "student") return signUpStudentAction(form);
   const r = await attempt(name, async () => {
     try {
-      return await signUp(db, role, school, name, text(form, "password"), code);
+      return await limited(db, "staff-code", await connection(), () => signUp(db, role, school, name, text(form, "password"), code));
     } catch (e) {
       if (e instanceof WrongCode)
         await record(db, { name: "Someone", school_id: school?.id ?? null }, `typed a wrong ${role} code`, { kind: "wrong-code" });
@@ -82,7 +83,8 @@ async function signUpStudentAction(form: FormData): Promise<FormState> {
   const db = await getDb();
   const { school } = await entranceOf(db, form);
   const values = studentForm(form);
-  const r = await attempt("", () => signUpStudent(db, school, values, text(form, "password")));
+  const r = await attempt("", async () =>
+    limited(db, "sign-up", await connection(), () => signUpStudent(db, school, values, text(form, "password"))));
   if ("state" in r) return { ...r.state, values };
   await startSession(r.ok, school?.slug);
   await record(db, r.ok, "got a new student ID");
@@ -104,11 +106,15 @@ export async function signInAction(_: FormState, form: FormData): Promise<FormSt
   const db = await getDb();
   const { role, school } = await entranceOf(db, form);
   if (role !== "admin" && !school) return { error: "Choose your school first.", value: no };
-  const r = await attempt(no, async () => signIn(db, no, text(form, "password"), role, school?.id ?? null));
-  if ("state" in r) {
-    if (r.state.error?.includes("don't match")) await recordWrongPassword(db, normalizeStudentNo(no, role));
-    return r.state;
-  }
+  const r = await attempt(no, async () => {
+    try {
+      return await limited(db, "password", await connection(), () => signIn(db, no, text(form, "password"), role, school?.id ?? null));
+    } catch (e) {
+      if (e instanceof WrongGuess) await recordWrongPassword(db, normalizeStudentNo(no, role));
+      throw e;
+    }
+  });
+  if ("state" in r) return r.state;
   await startSession(r.ok, school?.slug);
   await record(db, r.ok, "signed in");
   redirect(`/${role}/dashboard`);
@@ -123,10 +129,33 @@ export async function signOutAction(form: FormData): Promise<void> {
   redirect(!role && me ? entrancePath(me.role, me.school_slug) : "/");
 }
 
+export async function changePasswordAction(_: FormState, form: FormData): Promise<FormState> {
+  const me = await requireStudent();
+  const db = await getDb();
+  const r = await attempt("", async () => {
+    if (text(form, "new") !== text(form, "again")) throw new UserError("The two new passwords aren't the same.");
+    await changePassword(db, me.id, text(form, "current"), text(form, "new"));
+  });
+  if ("state" in r) return r.state;
+  await startSession(me);
+  await record(db, me, "changed their password");
+  revalidatePath("/[side]/security", "page");
+  return { saved: true };
+}
+
+export async function signOutEverywhereAction(): Promise<void> {
+  const me = await requireStudent();
+  const db = await getDb();
+  await endAllSessions(db, me.id);
+  await record(db, me, "signed out of all their devices");
+  redirect(entrancePath(me.role, me.school_slug));
+}
+
 export async function joinClassAction(_: FormState, form: FormData): Promise<FormState> {
   const me = await requireStudent();
   const code = text(form, "code");
-  const r = await attempt(code, async () => joinClass(await getDb(), me.id, code));
+  const db = await getDb();
+  const r = await attempt(code, () => limited(db, "class-code", String(me.id), () => joinClass(db, me.id, code)));
   if ("state" in r) return r.state;
   await record(await getDb(), me, `joined the class ${r.ok.name}`);
   redirect(`/${me.role}/classes/${r.ok.id}`);

@@ -12,9 +12,9 @@ let db: Db;
 let principal: number, faker: number, ana: number, classId: number;
 beforeAll(async () => void (db = await testDb()));
 beforeEach(async () => {
-  principal = (await register(db, "Principal Fake", "password1", "principal")).id;
-  faker = (await register(db, "Mr. Faker 100%", "password1", "teacher")).id;
-  ana = (await register(db, "Fake Ana", "password1")).id;
+  principal = (await register(db, "Principal Fake", "plum-river-9", "principal")).id;
+  faker = (await register(db, "Mr. Faker 100%", "plum-river-9", "teacher")).id;
+  ana = (await register(db, "Fake Ana", "plum-river-9")).id;
   classId = await createClass(db, faker, "Fake Magic", "");
   await joinClass(db, ana, (await getTaught(db, faker, classId))!.code);
 });
@@ -54,7 +54,7 @@ test("deleting a fake teacher signs them out and takes their classes, but not th
   await openGroupChat(db, ana, await createGroup(db, ana, classId, "Fake Group"));
   await deleteAccount(db, principal, faker);
   expect(await studentForToken(db, token)).toBeUndefined();
-  await expect(signIn(db, teacherNo, "password1", "teacher")).rejects.toThrow("don't match");
+  await expect(signIn(db, teacherNo, "plum-river-9", "teacher")).rejects.toThrow("don't match");
   expect(await listClasses(db, ana)).toEqual([]);
   expect(await db.query("select 1 from messages where body = 'fake news'")).toEqual([]);
   expect((await overview(db, principal, SAMPLE)).students.map((s) => s.id)).toContain(ana);

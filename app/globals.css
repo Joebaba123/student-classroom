@@ -121,6 +121,8 @@ legend { padding: 0 0 4px; }
 .sidebar nav > a[aria-current] { background: var(--navy-deep); border-color: var(--gold); color: #fff; font-weight: 600; }
 .whoami { margin-top: auto; padding: 18px 18px 0; font-size: .87rem; color: #c9d4e5; }
 .whoami strong { color: #fff; }
+.whoami a { color: #fff; }
+.whoami p + p { margin-top: 3px; }
 .whoami button { font: inherit; background: none; border: 0; color: #fff; padding: 8px 0 0; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 .menu { display: none; }
 .menu-button { display: flex; align-items: center; gap: 9px; font: inherit; font-weight: 600; min-height: 40px; padding: 6px 12px; background: none; color: #fff; border: 1px solid #ffffff80; border-radius: 4px; cursor: pointer; }
@@ -133,6 +135,7 @@ legend { padding: 0 0 4px; }
 .sidebar .menu-list nav > a[aria-current] { background: var(--tint); border-color: var(--navy); font-weight: 600; }
 .menu-who { margin-top: 6px; padding: 12px 20px; border-top: 1px solid var(--line); font-size: .9rem; color: var(--soft); }
 .menu-who strong { color: var(--ink); }
+.menu-who p + p { margin-top: 4px; }
 .menu-who button { font: inherit; background: none; border: 0; padding: 8px 0 4px; color: var(--link); text-decoration: underline; cursor: pointer; }
 .page { max-width: 1120px; width: 100%; padding: 30px clamp(16px, 3.5vw, 44px) 64px; }
 .page.wide { max-width: none; padding: 0; }
@@ -145,6 +148,7 @@ legend { padding: 0 0 4px; }
 .dash .heading { margin-bottom: 8px; }
 .titlebar { display: flex; flex-wrap: wrap; gap: 14px; justify-content: space-between; align-items: flex-start; margin-bottom: 24px; padding-bottom: 18px; border-bottom: 1px solid var(--line); }
 .titlebar p { color: var(--soft); }
+.form-page .button { justify-self: start; }
 .form-page { max-width: 460px; display: grid; gap: 16px; }
 
 .panel { border: 1px solid var(--line); border-radius: 4px; padding: 16px; }

@@ -13,7 +13,7 @@ let db: Db, sample: School, admin: number;
 beforeAll(async () => {
   db = await testDb();
   sample = (await findSchool(db, "sample-high-school"))!;
-  admin = (await register(db, "Admin Fake", "password1", "admin")).id;
+  admin = (await register(db, "Admin Fake", "plum-river-9", "admin")).id;
 });
 afterAll(() => db.close());
 const meOf = async (id: number) => (await studentForToken(db, await createSession(db, id)))!;
@@ -27,22 +27,22 @@ test("a name is put together last name first", () => {
 });
 
 test("a student's course and year must be ones their school has", async () => {
-  const kid = await signUpStudent(db, sample, FORM, "password1");
+  const kid = await signUpStudent(db, sample, FORM, "plum-river-9");
   const me = await meOf(kid.id);
   expect(me).toMatchObject({ name: "Dela Test, Kiwi M. Jr.", last_name: "Dela Test", program: "STEM", year_level: "Grade 11", level: "shs" });
-  await expect(signUpStudent(db, sample, { ...FORM, program: "bs-nursing" }, "password1")).rejects.toThrow("what you study");
-  await expect(signUpStudent(db, sample, { ...FORM, year: "Grade 7" }, "password1")).rejects.toThrow("grade level");
+  await expect(signUpStudent(db, sample, { ...FORM, program: "bs-nursing" }, "plum-river-9")).rejects.toThrow("what you study");
+  await expect(signUpStudent(db, sample, { ...FORM, year: "Grade 7" }, "plum-river-9")).rejects.toThrow("grade level");
   // Changing the year keeps the name.
   await updateStudent(db, kid.id, { ...FORM, last: "Impostor", program: "abm", year: "Grade 12" });
   expect(await meOf(kid.id)).toMatchObject({ name: "Dela Test, Kiwi M. Jr.", program: "ABM", year_level: "Grade 12" });
 });
 
 test("a student from before names had parts can add them once", async () => {
-  const old = await register(db, "Kiwi Old", "password1");
+  const old = await register(db, "Kiwi Old", "plum-river-9");
   expect(studies(await meOf(old.id))).toBe("");
   await updateStudent(db, old.id, { ...FORM, program: "junior-high", year: "Grade 8" });
   expect(await meOf(old.id)).toMatchObject({ name: "Dela Test, Kiwi M. Jr.", level: "jhs" });
-  const teacher = await register(db, "Ms. Fake", "password1", "teacher");
+  const teacher = await register(db, "Ms. Fake", "plum-river-9", "teacher");
   await expect(updateStudent(db, teacher.id, FORM)).rejects.toThrow("Only students");
 });
 
@@ -64,9 +64,9 @@ test("choosing a course shows only the schools that offer it", async () => {
 
 test("a new school appears under a course once someone in charge ticks it", async () => {
   const school = await addSchool(db, admin, "Fake Ticked School");
-  const head = (await register(db, "Head Fake", "password1", "principal", school.id)).id;
+  const head = (await register(db, "Head Fake", "plum-river-9", "principal", school.id)).id;
   // Before that, students can still sign up, without a course.
-  expect((await meOf((await signUpStudent(db, school, { ...FORM, program: "", year: "" }, "password1")).id)).program).toBeNull();
+  expect((await meOf((await signUpStudent(db, school, { ...FORM, program: "", year: "" }, "plum-river-9")).id)).program).toBeNull();
   const sports = (await allPrograms(db)).find((p) => p.slug === "sports")!;
   await setPrograms(db, head, school.id, [sports.id, 0]);
   expect((await programsAt(db, school.id)).map((p) => p.slug)).toEqual(["sports"]);
