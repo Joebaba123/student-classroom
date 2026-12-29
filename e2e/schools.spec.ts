@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { adminAt, fillStudent, getId, makeCode, newPage, shown, signUp, section, signOut } from "./people";
+import { adminAt, fillStudent, getId, makeCode, newPage, shown, signUp, section, signOut, confirmEmail } from "./people";
 
 test("a new school: admin adds it, principal invites a teacher, a student finds it", async ({ page: admin, browser }, info) => {
   const name = `Fake Narra School ${info.project.name}`;
@@ -47,6 +47,7 @@ test("a new school: admin adds it, principal invites a teacher, a student finds 
   await fillStudent(student, "Kiwi Sampleton");
   await student.getByLabel("Password").fill("made-up-pass");
   await student.getByRole("button", { name: "Get my ID" }).click();
+  await confirmEmail(student);
   await student.getByRole("link", { name: "Go to my dashboard" }).click();
   await section(student, "Join a class");
   await student.getByLabel("Class code").fill("MATH-7K2");
@@ -100,7 +101,7 @@ test("the super admin sees who is online, what happens, and what breaks", async 
   await section(admin, "People");
   await expect(row).toContainText("Online");
   await section(admin, "Activity");
-  await expect(admin.getByRole("list", { name: "Activity" }).getByText(name)).toHaveCount(1);
+  await expect(admin.getByRole("list", { name: "Activity" }).getByText(name)).toHaveCount(2); // Got an ID, and confirmed an email.
   const problem = admin.getByRole("list", { name: "Problems" }).getByRole("listitem").filter({ hasText: `Made-up failure ${info.project.name}` });
   // These arrive on their own: the page refreshes itself.
   await section(admin, "Problems");

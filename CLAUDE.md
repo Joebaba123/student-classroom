@@ -16,6 +16,8 @@ Many schools share one site. In each, teachers create classes and share the code
 - Change a chat only through `change()` in `lib/messages.ts`. It numbers each change, and open chats ask for what is newer.
 - Anyone may message staff at their own school. A teacher can read the group chats of their classes but not write in them, and the group is told. Direct chats stay private to the two people. In a class chat, only the teacher runs polls, pins and random picks.
 - The super admin can delete anything, so becoming one needs the `ADMIN_CODE` secret. Never write the real one in the repo.
+- Signing up, signing in on a new device, resetting a password and changing an email all go through `/verify` and `lib/challenges.ts`. Nothing signs anyone in before the emailed code. `students.email` holds only confirmed addresses.
+- No email is sent locally, where the page shows the code. On staging, `@example.com` addresses get a code worked out from `MAIL_TEST_KEY`. Production must never have that secret.
 - Throw `WrongGuess` for a wrong password or code, and wrap the action in `limited()` from `lib/limits.ts`, which stops repeated guessing.
 - `proxy.ts` sends a strict content security policy. Inline scripts and scripts or images from other sites are blocked.
 - Everyone is a row in `students` with a `role`. Teachers manage only classes whose `teacher_id` is theirs.

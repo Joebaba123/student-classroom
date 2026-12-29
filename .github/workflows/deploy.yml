@@ -23,6 +23,9 @@ jobs:
       VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
       ADMIN_CODE: ${{ secrets.ADMIN_CODE }}
+      MAIL_USER: ${{ secrets.MAIL_USER }}
+      MAIL_PASSWORD: ${{ secrets.MAIL_PASSWORD }}
+      MAIL_TEST_KEY: ${{ secrets.MAIL_TEST_KEY }}
       APP_VERSION: ${{ github.sha }}
     steps: &deploy_steps
       - uses: actions/checkout@v7
@@ -60,5 +63,7 @@ jobs:
       VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
       ADMIN_CODE: ${{ secrets.ADMIN_CODE }}
+      MAIL_USER: ${{ secrets.MAIL_USER }}
+      MAIL_PASSWORD: ${{ secrets.MAIL_PASSWORD }}
       APP_VERSION: ${{ github.sha }}
     steps: *deploy_steps

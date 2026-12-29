@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { signInAction, signOutAction, signUpAction } from "@/app/actions";
+import { forgotPasswordAction, signInAction, signOutAction, signUpAction } from "@/app/actions";
 import type { Role } from "@/lib/accounts";
 import { getDb } from "@/lib/db";
 import { programsAt } from "@/lib/programs";
@@ -85,8 +85,24 @@ export function SignIn({ role, school, course }: Props) {
       <FieldForm action={signInAction} name="student_no" label={`${capital(noun)} ID`} submit="Sign in"
         password="current-password" hidden={hidden({ role, school })}
         inputProps={{ autoComplete: "username", placeholder: `${prefix}-`, maxLength: 20, className: "code" }} />
-      <p className="note">Forgot your password? This version can&apos;t reset it, so get a new ID.</p>
+      <p><Link href={withCourse(`${entrancePath(role, school?.slug)}/forgot`, course)}>Forgot your password?</Link></p>
       <p>No ID yet? <Link href={withCourse(`${entrancePath(role, school?.slug)}/signup`, course)}>Get one</Link></p>
+    </main></Site>
+  );
+}
+
+export function Forgot({ role, school, course }: Props) {
+  const { noun, prefix } = ENTRANCES[role];
+  return (
+    <Site><main className="narrow sheet">
+      <div>
+        {school && <p className="kicker">{school.name}</p>}
+        <h1>Forgot your password?</h1>
+      </div>
+      <p>Enter your {noun} ID. We&apos;ll send a code to the email on your account.</p>
+      <FieldForm action={forgotPasswordAction} name="student_no" label={`${capital(noun)} ID`} submit="Send a code" hidden={hidden({ role, school })}
+        inputProps={{ autoComplete: "username", placeholder: `${prefix}-`, maxLength: 20, className: "code" }} />
+      <p><Link href={withCourse(`${entrancePath(role, school?.slug)}/signin`, course)}>Back to sign-in</Link></p>
     </main></Site>
   );
 }

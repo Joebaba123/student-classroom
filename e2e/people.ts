@@ -52,8 +52,23 @@ export async function signUp(page: Page, entrance: string, name: string, code?: 
   await page.getByRole("button", { name: "Get my ID" }).click();
 }
 
+/** Types the emailed code, which the page shows when the site runs locally. */
+export async function enterCode(page: Page) {
+  await page.getByLabel("6-digit code").fill(await page.getByTestId("local-code").innerText());
+  await page.getByRole("button", { name: "Continue" }).click();
+}
+
+/** The step after sign-up. Every person gets their own made-up address. */
+export async function confirmEmail(page: Page, email = `made-up-${Math.random().toString(36).slice(2, 12)}@example.com`) {
+  await page.getByLabel("Gmail or Yahoo address").fill(email);
+  await page.getByRole("button", { name: "Send me a code" }).click();
+  await enterCode(page);
+  return email;
+}
+
 export async function getId(page: Page, entrance: string, name: string, code?: string): Promise<string> {
   await signUp(page, entrance, name, code);
+  await confirmEmail(page);
   await expect(page).toHaveURL(/welcome/);
   return page.getByTestId("student-no").innerText();
 }

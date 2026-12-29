@@ -3,6 +3,7 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
 import { createSession, endSession, SESSION_DAYS, studentForToken, type Me, type Role } from "./accounts";
+import { CHALLENGE_MINUTES, isTrusted, TRUST_DAYS, trustDevice } from "./challenges";
 import { getDb } from "./db";
 import { SIDES, toSide } from "./roles";
 import { markSeen } from "./watching";
@@ -52,10 +53,27 @@ export async function lastSchool(): Promise<string | undefined> {
 
 export async function startSession(person: { id: number; role: Role }, schoolSlug?: string): Promise<void> {
   const token = await createSession(await getDb(), person.id);
-  const options = { httpOnly: true, sameSite: "lax", secure: !!process.env.VERCEL, path: "/" } as const;
+  const options = PRIVATE();
   const jar = await cookies();
   jar.set(cookieOf(person.role), token, { ...options, maxAge: SESSION_DAYS * 86_400 });
   if (schoolSlug) jar.set(SCHOOL, schoolSlug, { ...options, maxAge: 365 * 86_400 });
+}
+
+// The step that waits for an emailed code, and the browsers that may skip it.
+const CHALLENGE = "challenge";
+const deviceOf = (side: Role) => `device_${side}`;
+const PRIVATE = () => ({ httpOnly: true, sameSite: "lax", secure: !!process.env.VERCEL, path: "/" }) as const;
+
+export const challengeToken = async () => (await cookies()).get(CHALLENGE)?.value ?? "";
+export const keepChallenge = async (token: string) => void (await cookies()).set(CHALLENGE, token, { ...PRIVATE(), maxAge: CHALLENGE_MINUTES * 60 });
+export const dropChallenge = async () => void (await cookies()).delete(CHALLENGE);
+
+export async function trustThisDevice(person: { id: number; role: Role }): Promise<void> {
+  (await cookies()).set(deviceOf(person.role), await trustDevice(await getDb(), person.id), { ...PRIVATE(), maxAge: TRUST_DAYS * 86_400 });
+}
+export async function deviceIsTrusted(person: { id: number; role: Role }): Promise<boolean> {
+  const token = (await cookies()).get(deviceOf(person.role))?.value;
+  return !!token && isTrusted(await getDb(), person.id, token);
 }
 
 /** Signs out one side and returns who it was. The others stay signed in. */
