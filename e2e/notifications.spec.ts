@@ -16,7 +16,7 @@ test("messages notify the other person without a refresh, and a teacher reads a 
   await student.getByLabel("New group name").fill("Team Bell");
   await student.getByRole("button", { name: "Create group" }).click();
   await student.getByRole("button", { name: "Group chat" }).click();
-  await expect(student.getByText("Your teacher can read this group chat.")).toBeVisible();
+  await expect(student.getByText(/Your teacher can read this group chat/)).toBeVisible();
   await student.getByLabel("Message", { exact: true }).fill("Our secret plan");
   await student.getByRole("button", { name: "Send" }).click();
   await expect(student.locator(".mine")).toBeVisible();
@@ -33,7 +33,7 @@ test("messages notify the other person without a refresh, and a teacher reads a 
   await expect(teacher.getByLabel("2 unread")).toBeVisible();
   await expect(teacher).toHaveTitle(/^\(2\) /);
   await teacher.getByRole("link", { name: "New message from Bellworth, Clover" }).click();
-  await expect(teacher.getByText("Second question")).toBeVisible();
+  await expect(teacher.locator(".msg").getByText("Second question")).toBeVisible();
   await teacher.getByLabel("Message", { exact: true }).fill("My answer");
   await teacher.getByRole("button", { name: "Send" }).click();
   await expect(student.getByLabel("1 unread")).toBeVisible();
@@ -43,7 +43,7 @@ test("messages notify the other person without a refresh, and a teacher reads a 
   await teacher.goto("/teacher/dashboard");
   await teacher.getByRole("link", { name: "Fake Alerts" }).click();
   await teacher.getByRole("listitem", { name: "Team Bell" }).getByRole("button", { name: "View chat" }).click();
-  await expect(teacher.getByText("Our secret plan")).toBeVisible();
+  await expect(teacher.locator(".msg").getByText("Our secret plan")).toBeVisible();
   await expect(teacher.getByLabel("Message", { exact: true })).toHaveCount(0);
   if (process.env.SHOTS) {
     await teacher.screenshot({ path: `${process.env.SHOTS}/${info.project.name}-watch.png` });

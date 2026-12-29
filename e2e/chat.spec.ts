@@ -26,7 +26,7 @@ test("a student introduces themself to a teacher in private", async ({ page: tea
 
   await teacher.goto("/teacher/messages");
   await teacher.getByRole("link", { name: /Mocksworth, Clover Q/ }).click();
-  await expect(teacher.getByText("Grade 12 · HUMSS")).toBeVisible();
+  await expect(teacher.locator(".thread-head")).toContainText("Grade 12 · HUMSS");
   await expect(teacher.locator(".msg")).toContainText("I would like to introduce myself");
   // Only the first message is written for them.
   await student.reload();
@@ -36,7 +36,7 @@ test("a student introduces themself to a teacher in private", async ({ page: tea
   await student.getByRole("button", { name: "Save my details" }).click();
   await expect(student.getByText("Saved.")).toBeVisible();
   await student.goto("/student/dashboard");
-  await expect(student.getByText("Grade 12 ABM")).toBeVisible();
+  await expect(student.locator(".idcard")).toContainText("Grade 12 ABM");
 });
 
 /** Puts two new students in one group chat, and returns the second one's page. */
@@ -91,10 +91,10 @@ test("a group replies, picks someone and deletes", async ({ page, browser }, inf
   await friend.keyboard.press("Enter");
   await expect(page.locator("blockquote")).toContainText("Meet when?");
   await friend.getByRole("button", { name: "Pick a student at random" }).click();
-  await expect(page.getByText(/Picked at random: (Mocksworth, Papaya|Testerly, Turnip)/)).toBeVisible();
+  await expect(page.locator(".msg").getByText(/Picked at random: (Mocksworth, Papaya|Testerly, Turnip)/)).toBeVisible();
 
   await page.getByRole("button", { name: "Options for the message from you" }).click();
   await page.getByRole("button", { name: "Delete" }).click();
-  await expect(friend.getByText("Message deleted").first()).toBeVisible();
-  await expect(friend.getByText("Meet when?")).toHaveCount(0);
+  await expect(friend.locator(".msg").getByText("Message deleted").first()).toBeVisible();
+  await expect(friend.locator(".msg").getByText("Meet when?")).toHaveCount(0);
 });

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { openChatAction } from "@/app/actions";
+import { Avatar } from "@/components/avatar";
 import { ButtonForm } from "@/components/forms";
 import { Shell } from "@/components/shell";
 import { getDb } from "@/lib/db";
@@ -14,6 +15,7 @@ function Staff({ people }: { people: Contact[] }) {
     <ul className="rows">
       {people.map((p) => (
         <li key={p.id} aria-label={p.name}>
+          <Avatar name={p.name} />
           <div>
             <h3>{p.name}</h3>
             <p className="note">{p.role === "principal" ? "Principal" : p.classes.join(", ") || "Teacher"}</p>

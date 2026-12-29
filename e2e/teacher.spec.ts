@@ -25,7 +25,7 @@ test("a teacher shares a code, sees the student, messages them, and removes them
   await page.getByRole("button", { name: "Send" }).click();
   await expect(page.locator(".mine")).toHaveText(/Welcome to class/);
   await student.getByRole("button", { name: "Message teacher" }).click();
-  await expect(student.getByText("Welcome to class")).toBeVisible();
+  await expect(student.locator(".msg").getByText("Welcome to class")).toBeVisible();
 
   await page.goto("/teacher/dashboard");
   await page.getByRole("link", { name: "Fake Botany" }).click();

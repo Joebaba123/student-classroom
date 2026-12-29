@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
-import "@fontsource-variable/figtree";
-import "@fontsource-variable/source-serif-4";
+import "@fontsource-variable/public-sans";
 import { AltClicks, ProblemReporter } from "@/components/live";
 import "./globals.css";
 

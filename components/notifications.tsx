@@ -40,7 +40,7 @@ export function MessagesLink({ side, initial }: { side: string; initial: UnreadS
           if (now.latest && now.latest.message > newest.current) {
             newest.current = now.latest.message;
             setNote(now.latest);
-            if (path === inbox) router.refresh();
+            if (path.startsWith(inbox)) router.refresh();
           }
         }
       } catch { /* Offline for a moment. The next try will tell. */ }

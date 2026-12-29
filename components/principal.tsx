@@ -8,7 +8,8 @@ import { CodeMaker } from "./codes";
 import { ButtonForm, FieldForm } from "./forms";
 import { CopyButton } from "./live";
 import { ProgramsForm } from "./programs-form";
-import { IdCard, Shell } from "./shell";
+import { IdCard } from "./idcard";
+import { Shell } from "./shell";
 import Link from "next/link";
 
 const count = (n: number, thing: string) => `${n} ${thing}${n === 1 ? "" : "s"}`;
@@ -116,7 +117,7 @@ export async function SchoolDashboard({ me, school, search }: { me: Me; school: 
           {more(classes.length)}
         </section>
         <aside>
-          {!admin && <IdCard name={me.name} no={me.student_no} role="principal" />}
+          {!admin && <IdCard school={me.school} name={me.name} no={me.student_no} role="principal" />}
           {admin && <Codes me={me} school={school} role="principal" />}
           <Codes me={me} school={school} role="teacher" />
           <details className="panel" open={offered.length === 0}>

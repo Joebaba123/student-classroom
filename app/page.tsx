@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { signOutAction } from "@/app/actions";
-import { Campus } from "@/components/campus";
 import { Site } from "@/components/shell";
 import { getDb } from "@/lib/db";
 import { LEVEL_ORDER, LEVELS } from "@/lib/levels";
@@ -13,15 +12,14 @@ export default async function Home() {
   const mine = last ? await findSchool(await getDb(), last) : undefined;
   return (
     <Site>
-      <div className="hero">
-        <div>
+      <main className="finder home">
+        <div className="home-intro">
           <h1>Find your school</h1>
-          <p className="lead">Choose your level. Then pick your course or strand, and we&apos;ll show only the schools that offer it.</p>
+          <p>Choose your level, then your course or strand. You&apos;ll see only the schools that offer it.</p>
+          <p>Already have an ID? Find your school the same way, then sign in.</p>
         </div>
-        <Campus />
-      </div>
-      <main className="finder">
-        <ul className="levels">
+        <div className="home-main">
+        <ul className="ledger levels">
           {LEVEL_ORDER.map((l) => (
             <li key={l}>
               <Link href={`/find/${l}`}>{LEVELS[l].label}</Link>
@@ -60,7 +58,8 @@ export default async function Home() {
             </ul>
           </section>
         )}
-        <p className="note"><Link href="/schools">See all schools</Link></p>
+        <p><Link href="/schools">See all schools</Link></p>
+        </div>
       </main>
     </Site>
   );

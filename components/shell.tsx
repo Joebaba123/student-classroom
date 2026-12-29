@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { signOutAction } from "@/app/actions";
-import type { Role } from "@/lib/accounts";
+import { studies } from "@/lib/levels";
 import { ENTRANCES } from "@/lib/roles";
 import { getDb } from "@/lib/db";
 import { unreadSummary } from "@/lib/messages";
@@ -15,9 +15,9 @@ export function Crest() {
   return (
     <svg className="crest" viewBox="0 0 40 46" aria-hidden="true">
       <path d="M20 1 38 6v18c0 11-8 17-18 21C10 41 2 35 2 24V6z" fill="#fff" />
-      <path d="M20 4 35 8v16c0 9-6.500 14-15 17.500C11.500 38 5 33 5 24V8z" fill="#1d3f8f" />
-      <path d="M20 4 35 8v4L20 8 5 12V8z" fill="#f5c542" />
-      <path d="M19 19c-3-2-6-2.500-10-2.500v12c4 0 7 .5 10 2.500zM21 19c3-2 6-2.500 10-2.500v12c-4 0-7 .5-10 2.500z" fill="#fff" />
+      <path d="M20 4 35 8v16c0 9-6.5 14-15 17.5C11.500 38 5 33 5 24V8z" fill="#1b3a6b" />
+      <path d="M20 4 35 8v4L20 8 5 12V8z" fill="#e3ab2e" />
+      <path d="M19 19c-3-2-6-2.5-10-2.5v12c4 0 7 .5 10 2.5zM21 19c3-2 6-2.5 10-2.5v12c-4 0-7 .5-10 2.5z" fill="#fff" />
     </svg>
   );
 }
@@ -25,49 +25,47 @@ export function Crest() {
 /** The frame around pages for people who haven't signed in. */
 export function Site({ children }: { children: ReactNode }) {
   return (
-    <>
-      <header className="topbar"><Link href="/" className="brand"><Crest /><span>Student Classroom</span></Link></header>
+    <div className="site">
+      <header className="masthead">
+        <Link href="/" className="brand"><Crest /><span>Student Classroom</span></Link>
+        <Link href="/schools">School list</Link>
+      </header>
       {children}
-    </>
+      <footer><p>Student Classroom</p><p>Test version. Every school and person here is made up.</p></footer>
+    </div>
   );
 }
 
-export async function Shell({ children }: { children: ReactNode }) {
+/** The frame around signed-in pages. `wide` uses the whole width, for the messenger. */
+export async function Shell({ children, wide }: { children: ReactNode; wide?: boolean }) {
   const me = await requireStudent();
-  const chats = me.role !== "admin";
   // The super admin's page must open even when the messages are what is broken.
-  const unread = chats ? await unreadSummary(await getDb(), me.id) : undefined;
+  const unread = me.role === "admin" ? undefined : await unreadSummary(await getDb(), me.id);
+  const about = studies(me);
   return (
-    <>
-      <header className="topbar">
-        <Link href={`/${me.role}/dashboard`} className="brand"><Crest /><span>{me.school ?? "Student Classroom"}{me.role !== "student" && <span className="mark">{ENTRANCES[me.role].noun}</span>}</span></Link>
+    <div className="app">
+      <header className="sidebar">
+        <Link href={`/${me.role}/dashboard`} className="brand"><Crest /><span>{me.school ?? "Student Classroom"}</span></Link>
         <nav>
+          <NavLink href={`/${me.role}/dashboard`} also={`/${me.role}/classes`}>
+            {me.role === "admin" ? "All schools" : me.role === "principal" ? "My school" : "Classes"}
+          </NavLink>
           {unread && (
             <>
-              <NavLink href={`/${me.role}/dashboard`} also={`/${me.role}/classes`}>{me.role === "principal" ? "School" : "Classes"}</NavLink>
               <MessagesLink side={me.role} initial={unread} />
               <NavLink href={`/${me.role}/contact`}>{me.role === "principal" ? "Teachers" : "Contact staff"}</NavLink>
             </>
           )}
-          <form action={signOutAction}><button className="linkish">Sign out</button></form>
+          {me.role === "student" && <NavLink href="/student/details">My details</NavLink>}
         </nav>
+        <div className="whoami">
+          <p><strong>{me.name}</strong></p>
+          <p>{about || ENTRANCES[me.role].noun}</p>
+          <form action={signOutAction}><button>Sign out</button></form>
+        </div>
       </header>
-      <main className="page">{children}</main>
+      <main className={wide ? "page wide" : "page"}>{children}</main>
       <Presence side={me.role} />
-    </>
-  );
-}
-
-/** `about` is what they study. */
-export function IdCard({ name, no, role = "student", about }: { name: string; no: string; role?: Role; about?: string }) {
-  const { noun } = ENTRANCES[role];
-  const label = `${noun[0].toUpperCase()}${noun.slice(1)} ID`;
-  return (
-    <section className="idcard" aria-label={label}>
-      <p className="idcard-head">{label}</p>
-      <p className="idcard-no" data-testid="student-no">{no}</p>
-      <p className="idcard-name">{name}</p>
-      {about && <p className="idcard-about">{about}</p>}
-    </section>
+    </div>
   );
 }

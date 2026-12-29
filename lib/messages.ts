@@ -41,6 +41,7 @@ export interface Conversation {
 export interface ConversationSummary extends Conversation {
   last_body: string | null;
   last_sender: string | null;
+  last_at: Date | null;
   unread: number;
 }
 
@@ -76,13 +77,13 @@ export async function getConversation(q: Queryable, studentId: number, id: numbe
 
 export function listConversations(db: Db, studentId: number): Promise<ConversationSummary[]> {
   return db.query<ConversationSummary>(
-    `select t.*, last.body as last_body, last.sender as last_sender,
+    `select t.*, last.body as last_body, last.sender as last_sender, last.created_at as last_at,
        (select count(*)::int from messages m where m.conversation_id = t.id and m.sender_id <> $1
           and m.id > coalesce(r.last_message_id, 0)) as unread
      from (${VISIBLE}) t
      left join conversation_reads r on r.conversation_id = t.id and r.student_id = $1
      left join lateral (
-       select m.id, m.body, s.name as sender from messages m join students s on s.id = m.sender_id
+       select m.id, m.body, m.created_at, s.name as sender from messages m join students s on s.id = m.sender_id
        where m.conversation_id = t.id order by m.id desc limit 1
      ) last on true
      where not t.watching
