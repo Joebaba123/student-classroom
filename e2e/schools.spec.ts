@@ -82,3 +82,14 @@ test("the super admin sees who is online, what happens, and what breaks", async 
   await admin.goto("/");
   await expect(admin.getByRole("listitem", { name: "Admin Sampleton" })).toBeVisible();
 });
+
+test("a stuck Alt key opens pages instead of saving them", async ({ page }) => {
+  let saved = 0;
+  page.on("download", () => saved++);
+  await page.goto("/", { waitUntil: "networkidle" });
+  await page.getByRole("link", { name: "Junior High School" }).click({ modifiers: ["Alt"] });
+  await expect(page.getByRole("heading", { name: "Which school is yours?" })).toBeVisible();
+  await page.getByRole("link", { name: /See all schools/ }).click({ modifiers: ["Alt"] });
+  await expect(page.getByRole("heading", { name: "All schools" })).toBeVisible();
+  expect(saved).toBe(0);
+});
