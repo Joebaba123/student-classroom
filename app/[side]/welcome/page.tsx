@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { IdCard } from "@/components/shell";
+import { IdCard, Site } from "@/components/shell";
+import { studies } from "@/lib/levels";
 import { ENTRANCES } from "@/lib/roles";
 import { requireStudent } from "@/lib/session";
 
@@ -9,12 +10,12 @@ export const metadata: Metadata = { title: "Your ID" };
 export default async function Welcome() {
   const me = await requireStudent();
   return (
-    <main className="narrow">
+    <Site><main className="narrow">
       <h1>This is your {ENTRANCES[me.role].noun} ID</h1>
       {me.school && <p>{me.school}</p>}
-      <IdCard name={me.name} no={me.student_no} role={me.role} />
+      <IdCard name={me.name} no={me.student_no} role={me.role} about={studies(me)} />
       <p>Write it down. You need it, with your password{me.school && " and your school"}, to sign in again. It&apos;s also on your dashboard.</p>
       <Link href={`/${me.role}/dashboard`} className="button">Go to my dashboard</Link>
-    </main>
+    </main></Site>
   );
 }

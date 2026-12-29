@@ -12,9 +12,12 @@ export default async function Messages() {
   const chats = await listConversations(await getDb(), me.id);
   return (
     <Shell>
-      <h1>Messages</h1>
+      <div className="titlebar">
+        <h1>Messages</h1>
+        <Link href={`/${me.role}/contact`} className="button">{me.role === "principal" ? "Message a teacher" : "Message a teacher or principal"}</Link>
+      </div>
       {chats.length === 0 ? (
-        <p className="empty">No chats yet. Open one from a class page.</p>
+        <p className="empty">No chats yet. Start one here, or open one from a class page.</p>
       ) : (
         <ul className="rows inbox">
           {chats.map((c) => (

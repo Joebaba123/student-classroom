@@ -1,6 +1,7 @@
 import { createHash, randomBytes, randomInt, scrypt, timingSafeEqual } from "node:crypto";
 import type { Db, Queryable } from "./db";
 import { UserError } from "./errors";
+import type { Level } from "./levels";
 import { ENTRANCES } from "./roles";
 
 export type Role = "student" | "teacher" | "principal" | "admin";
@@ -17,6 +18,14 @@ export interface Student {
 export interface Me extends Student {
   school: string | null;
   school_slug: string | null;
+  last_name: string | null;
+  first_name: string | null;
+  middle_initial: string | null;
+  suffix: string | null;
+  year_level: string | null;
+  program: string | null;
+  program_slug: string | null;
+  level: Level | null;
   /** Whether their last visit was recorded a while ago. */
   stale: boolean;
 }
@@ -127,8 +136,10 @@ export async function createSession(db: Db, studentId: number): Promise<string> 
 export async function studentForToken(db: Db, token: string): Promise<Me | undefined> {
   const [student] = await db.query<Me>(
     `select s.id, s.student_no, s.name, s.role, s.school_id, c.name as school, c.slug as school_slug,
+       s.last_name, s.first_name, s.middle_initial, s.suffix, s.year_level, p.short as program, p.slug as program_slug, p.level,
        coalesce(s.last_seen_at < now() - interval '30 seconds', true) as stale
      from sessions x join students s on s.id = x.student_id left join schools c on c.id = s.school_id
+       left join programs p on p.id = s.program_id
      where x.token_hash = $1 and x.expires_at > now()`,
     [hashToken(token)],
   );

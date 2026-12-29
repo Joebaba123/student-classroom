@@ -4,7 +4,8 @@ import { notFound } from "next/navigation";
 import { Chat } from "@/components/chat";
 import { Shell } from "@/components/shell";
 import { getDb } from "@/lib/db";
-import { getConversation, readMessages } from "@/lib/messages";
+import { introduction, studies } from "@/lib/levels";
+import { getConversation, readChat } from "@/lib/messages";
 import { toId } from "@/lib/params";
 import { requireStudent } from "@/lib/session";
 
@@ -15,7 +16,9 @@ export default async function ChatPage({ params }: { params: Promise<{ id: strin
   const db = await getDb();
   const chat = await getConversation(db, me.id, toId((await params).id));
   if (!chat) notFound();
-  const initial = await readMessages(db, me.id, chat.id);
+  const initial = await readChat(db, me.id, chat.id);
+  const toStaff = me.role === "student" && (chat.other_role === "teacher" || chat.other_role === "principal");
+  const intro = toStaff && initial.messages.length === 0 ? introduction({ ...me, studies: studies(me) }, chat.title) : "";
   return (
     <Shell>
       <Link href={`/${me.role}/messages`}>All messages</Link>
@@ -25,7 +28,8 @@ export default async function ChatPage({ params }: { params: Promise<{ id: strin
           <p>{chat.subtitle}</p>
         </div>
       </div>
-      <Chat key={chat.id} id={chat.id} side={me.role} me={me.id} initial={initial} />
+      <Chat key={chat.id} id={chat.id} side={me.role} me={me.id} initial={initial} intro={intro}
+        kind={chat.kind} leads={chat.leads} />
     </Shell>
   );
 }

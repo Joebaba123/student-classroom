@@ -11,7 +11,9 @@ export interface School {
 export interface Invite {
   id: number;
   code: string;
-  label: string;
+  /** Who it is for, on codes from when that was typed in. */
+  label: string | null;
+  made: Date;
 }
 
 const tidy = (s: string) => s.trim().replace(/\s+/g, " ");
@@ -61,7 +63,7 @@ export async function addSchool(db: Db, adminId: number, rawName: string): Promi
         [slug, name],
       );
       if (!school) continue;
-      await insertInvite(q, school.id, "principal", "Principal");
+      await insertInvite(q, school.id, "principal");
       return school;
     }
     throw new UserError("There is already a school with that name.");
@@ -92,22 +94,27 @@ export async function deleteSchool(db: Db, adminId: number, schoolId: number, ty
   });
 }
 
-async function insertInvite(q: Queryable, schoolId: number, role: "teacher" | "principal", label: string): Promise<string> {
+async function insertInvite(q: Queryable, schoolId: number, role: "teacher" | "principal"): Promise<string> {
   const parts = role === "principal" ? 3 : 2;
   const code = Array.from({ length: parts }, () => randomCode(4)).join("-");
-  await q.query("insert into invites (school_id, role, code, label) values ($1, $2, $3, $4)", [schoolId, role, code, label]);
+  await q.query("insert into invites (school_id, role, code, label) values ($1, $2, $3, $4)", [schoolId, role, code, role]);
   return code;
 }
 
-/** Makes a code that lets one person sign up. Principals make them for teachers, the super admin for principals too. */
-export async function createInvite(db: Db, supervisorId: number, schoolId: number, role: "teacher" | "principal", rawLabel: string): Promise<string> {
-  const label = tidy(rawLabel);
-  if (!label || label.length > 60) throw new UserError("Enter who the code is for, in 1 to 60 characters.");
+/** Unused codes a school can have at once, so that a stuck button can't fill the page. */
+const MAX_OPEN = 100;
+
+/** Makes a random code that lets one person sign up. Principals make them for teachers, the super admin for principals too. */
+export async function createInvite(db: Db, supervisorId: number, schoolId: number, role: "teacher" | "principal"): Promise<string> {
   return db.tx(async (q) => {
     if (role === "principal") await requireAdmin(q, supervisorId);
     else await requireSupervisor(q, supervisorId, schoolId);
     if (!(await q.query("select 1 from schools where id = $1", [schoolId])).length) throw new UserError("That school no longer exists.");
-    return insertInvite(q, schoolId, role, label);
+    const [{ n }] = await q.query<{ n: number }>(
+      "select count(*)::int as n from invites where school_id = $1 and role = $2 and used_at is null", [schoolId, role],
+    );
+    if (n >= MAX_OPEN) throw new UserError(`There are already ${MAX_OPEN} unused codes. Use or cancel some first.`);
+    return insertInvite(q, schoolId, role);
   });
 }
 
@@ -116,7 +123,7 @@ export async function openInvites(db: Db, supervisorId: number, schoolId: number
   if (role === "principal") await requireAdmin(db, supervisorId);
   else await requireSupervisor(db, supervisorId, schoolId);
   return db.query<Invite>(
-    "select id, code, label from invites where school_id = $1 and role = $2 and used_at is null order by id desc",
+    "select id, code, nullif(lower(label), role) as label, created_at as made from invites where school_id = $1 and role = $2 and used_at is null order by id desc",
     [schoolId, role],
   );
 }
@@ -136,14 +143,13 @@ export async function cancelInvite(db: Db, supervisorId: number, inviteId: numbe
 /** The code typed at sign-up wasn't right. A separate kind, so that repeated guesses can be noticed. */
 export class WrongCode extends UserError {}
 
-/** Signs someone up. Students need nothing; everyone else needs a code made for them. */
-export async function signUp(db: Db, role: Role, school: School | undefined, name: string, password: string, typedCode: string): Promise<Student> {
+/** Signs up staff, who need a code made for them. Students sign up in lib/students.ts. */
+export async function signUp(db: Db, role: Exclude<Role, "student">, school: School | undefined, name: string, password: string, typedCode: string): Promise<Student> {
   if (role === "admin") {
     if (!isAdminCode(typedCode)) throw new WrongCode("That isn't the super admin code.");
     return register(db, name, password, role, null);
   }
   if (!school) throw new UserError("Choose your school first.");
-  if (role === "student") return register(db, name, password, role, school.id);
   const code = typedCode.toUpperCase().replace(/[^A-Z0-9]/g, "");
   return db.tx(async (q) => {
     // The lock means two people can't use the same code at once. If the name or

@@ -13,6 +13,7 @@ export interface RosterEntry {
   id: number;
   name: string;
   student_no: string;
+  studies: string;
   group_id: number | null;
   group_name: string | null;
 }
@@ -67,8 +68,8 @@ export async function getTaught(db: Db, teacherId: number, classId: number) {
   );
   const [roster, removed, groups] = await Promise.all([
     db.query<RosterEntry>(
-      `select s.id, s.name, s.student_no, g.id as group_id, g.name as group_name
-       from enrollments e join students s on s.id = e.student_id
+      `select s.id, s.name, s.student_no, concat_ws(' · ', s.year_level, p.short) as studies, g.id as group_id, g.name as group_name
+       from enrollments e join students s on s.id = e.student_id left join programs p on p.id = s.program_id
        left join group_members m on m.class_id = e.class_id and m.student_id = s.id
        left join groups g on g.id = m.group_id
        where e.class_id = $1 order by s.name, s.id`,

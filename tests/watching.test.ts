@@ -22,7 +22,7 @@ test("people are online while a page is open, and offline after leaving or signi
   expect((await studentForToken(db, token))!.stale).toBe(false);
   expect((await person(kid.id)).online).toBe(true);
   expect((await watch(db, admin)).people[0].id).toBe(kid.id);
-  expect((await watch(db, admin)).schools[0].online).toBe(1);
+  expect((await watch(db, admin)).schools.find((s) => s.id === 1)!.online).toBe(1);
   await db.query("update students set last_seen_at = now() - interval '3 minutes' where id = $1", [kid.id]);
   expect((await person(kid.id)).online).toBe(false);
   await markSeen(db, kid.id);

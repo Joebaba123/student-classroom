@@ -66,7 +66,7 @@ export async function TeacherClass({ me, id }: { me: Student; id: number }) {
               <li key={s.id} aria-label={s.name}>
                 <div>
                   <h3>{s.name}</h3>
-                  <p className="note">{s.student_no}</p>
+                  <p className="note">{[s.studies, s.student_no].filter(Boolean).join(" · ")}</p>
                 </div>
                 <div className="row">
                   <PickForm action={manageClassAction} name="group_id" label={`Group for ${s.name}`} value={s.group_id ?? 0}

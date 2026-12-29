@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { adminAt, getId, makeCode, newPage, signUp } from "./people";
+import { adminAt, fillStudent, getId, makeCode, newPage, shown, signUp } from "./people";
 
 test("a new school: admin adds it, principal invites a teacher, a student finds it", async ({ page: admin, browser }, info) => {
   const name = `Fake Narra School ${info.project.name}`;
@@ -18,20 +18,29 @@ test("a new school: admin adds it, principal invites a teacher, a student finds 
   expect(await getId(principal, `${path}/principal`, "Principal Oak Sampleton", principalCode)).toMatch(/^PR-/);
   await principal.goto("/principal/dashboard");
   await expect(principal.getByText("General Mathematics")).toHaveCount(0); // Another school's class.
-  const teacherCode = await makeCode(principal, "teacher", "Mr. Bogus");
+  const teacherCode = await makeCode(principal, "teacher");
+
+  await principal.getByLabel("GAS").check();
+  await principal.getByRole("button", { name: "Save courses" }).click();
+  await expect(principal.getByText("Courses and strands (1)")).toBeVisible();
 
   const teacher = await newPage(browser);
   await getId(teacher, `${path}/teacher`, "Mr. Bogus", teacherCode);
   await signUp(await newPage(browser), `${path}/teacher`, "Copycat", teacherCode);
 
   const student = await newPage(browser);
-  await student.goto("/");
+  await student.goto("/schools");
   await student.getByLabel("School name").fill("narra school " + info.project.name);
   await expect(student.getByRole("list", { name: "Schools" }).getByRole("listitem")).toHaveCount(1);
+  await student.goto("/");
+  await student.getByRole("link", { name: "Senior High School" }).click();
+  await student.getByRole("link", { name: "GAS" }).click();
+  await expect(student.getByRole("link", { name: "Tala Sample Science High School" })).toHaveCount(0); // It has only STEM.
   await student.getByRole("link", { name }).click();
   await student.getByRole("link", { name: "I'm a student" }).click();
   await student.getByRole("link", { name: "Get a student ID" }).click();
-  await student.getByLabel("Made-up name").fill("Kiwi Sampleton");
+  await expect(student.getByLabel("Course or strand")).toHaveValue("gas"); // Chosen on the way here.
+  await fillStudent(student, "Kiwi Sampleton");
   await student.getByLabel("Password").fill("made-up-pass");
   await student.getByRole("button", { name: "Get my ID" }).click();
   await student.getByRole("link", { name: "Go to my dashboard" }).click();
@@ -40,7 +49,7 @@ test("a new school: admin adds it, principal invites a teacher, a student finds 
   await expect(student.getByText("No class at your school uses that code")).toBeVisible();
 
   await principal.reload();
-  await expect(principal.getByRole("listitem", { name: "Kiwi Sampleton" })).toBeVisible();
+  await expect(principal.getByRole("listitem", { name: "Sampleton, Kiwi" })).toBeVisible();
   await expect(principal.getByRole("listitem", { name: "Copycat" })).toHaveCount(0);
   await principal.goto("/principal/dashboard?school=1"); // Ignored: a principal only has their own school.
   await expect(principal.getByText("General Mathematics")).toHaveCount(0);
@@ -51,10 +60,11 @@ test("a new school: admin adds it, principal invites a teacher, a student finds 
 });
 
 test("the super admin sees who is online, what happens, and what breaks", async ({ page: admin, browser }, info) => {
-  const name = `Papaya ${info.project.name}`;
+  const typed = `Papaya ${info.project.name}`;
+  const name = shown(typed);
   await adminAt(admin, "Sample High School");
   const student = await newPage(browser);
-  await getId(student, "/s/sample-high-school/student", name);
+  await getId(student, "/s/sample-high-school/student", typed);
   await student.goto("/student/dashboard");
   await student.evaluate((n) => { setTimeout(() => { throw new Error(`Made-up failure ${n}`); }, 0); }, info.project.name);
 

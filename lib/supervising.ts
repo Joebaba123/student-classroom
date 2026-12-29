@@ -7,6 +7,7 @@ export interface Person {
   student_no: string;
   joined: Date;
   classes: string[];
+  studies: string;
 }
 export interface SchoolClass {
   id: number;
@@ -36,10 +37,11 @@ export async function overview(db: Db, supervisorId: number, schoolId: number, s
   const people = (role: string) =>
     db.query<Person>(
       `select s.id, s.name, s.student_no, s.created_at as joined,
+         concat_ws(' · ', s.year_level, p.short) as studies,
          case when s.role = 'teacher' then array(select c.name from classes c where c.teacher_id = s.id order by c.name)
            else array(select c.name from enrollments e join classes c on c.id = e.class_id
              where e.student_id = s.id order by c.name) end as classes
-       from students s where s.school_id = $3 and s.role = $4 and (s.name ilike $1 or s.student_no ilike $1)
+       from students s left join programs p on p.id = s.program_id where s.school_id = $3 and s.role = $4 and (s.name ilike $1 or s.student_no ilike $1)
        order by s.created_at desc, s.id desc limit $2`,
       [match, LIST_LIMIT, schoolId, role],
     );

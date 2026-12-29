@@ -1,25 +1,34 @@
-import { superviseAction } from "@/app/actions";
+import { openChatAction, superviseAction } from "@/app/actions";
 import type { Me } from "@/lib/accounts";
 import { getDb } from "@/lib/db";
+import { allPrograms, programsAt } from "@/lib/programs";
 import { openInvites, type School } from "@/lib/schools";
 import { LIST_LIMIT, overview, type Person } from "@/lib/supervising";
+import { CodeMaker } from "./codes";
 import { ButtonForm, FieldForm } from "./forms";
+import { CopyButton } from "./live";
+import { ProgramsForm } from "./programs-form";
 import { IdCard, Shell } from "./shell";
 import Link from "next/link";
 
 const count = (n: number, thing: string) => `${n} ${thing}${n === 1 ? "" : "s"}`;
 const day = new Intl.DateTimeFormat("en-PH", { dateStyle: "medium", timeZone: "Asia/Manila" });
 
-function People({ people, kind }: { people: Person[]; kind: "teacher" | "student" | "principal" }) {
+const time = new Intl.DateTimeFormat("en-PH", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Manila" });
+
+function People({ people, kind, message }: { people: Person[]; kind: "teacher" | "student" | "principal"; message: boolean }) {
   return (
     <ul className="rows">
       {people.map((p) => (
         <li key={p.id} aria-label={p.name}>
           <div>
             <h3>{p.name}</h3>
+            {p.studies && <p>{p.studies}</p>}
             {kind !== "principal" && <p>{p.classes.join(", ") || (kind === "teacher" ? "No classes created" : "Not in a class")}</p>}
             <p className="note">{p.student_no} · Since {day.format(p.joined)}</p>
           </div>
+          <div className="row">
+          {message && <ButtonForm action={openChatAction} hidden={{ kind: "direct", id: p.id }}>Message</ButtonForm>}
           <ButtonForm action={superviseAction} className="button quiet danger" hidden={{ change: "delete-account", id: p.id }}
             confirm={
               `Permanently delete ${p.name} (${p.student_no})? ` +
@@ -28,31 +37,33 @@ function People({ people, kind }: { people: Person[]; kind: "teacher" | "student
             }>
             Delete {kind}
           </ButtonForm>
+          </div>
         </li>
       ))}
     </ul>
   );
 }
 
-/** Codes that haven't been used, and a form to make another. */
+/** Codes that haven't been used, and a button to make another. */
 async function Codes({ me, school, role }: { me: Me; school: School; role: "teacher" | "principal" }) {
   const codes = await openInvites(await getDb(), me.id, school.id, role);
   return (
     <div className="panel codebox">
       <h2>{role === "teacher" ? "Teacher codes" : "Principal codes"}</h2>
       <p className="note">Each code lets one {role} get an ID, once. Give it only to them.</p>
+      <CodeMaker roles={[role]} school={school.id} />
+      {codes.length > 0 && <h3>Not used yet</h3>}
       <ul className="codes" aria-label={`Unused ${role} codes`}>
         {codes.map((c) => (
           <li key={c.id}>
-            <span>{c.label}</span>
             <strong className="code">{c.code}</strong>
+            <CopyButton text={c.code}>Copy</CopyButton>
             <ButtonForm action={superviseAction} className="textlink" hidden={{ change: "cancel-code", id: c.id }}
-              confirm={`Cancel the code for ${c.label}? It stops working.`}>Cancel</ButtonForm>
+              confirm={`Cancel the code ${c.code}? It stops working.`}>Cancel</ButtonForm>
+            <span className="note">{c.label ? `For ${c.label} · ` : ""}Made {time.format(c.made)}</span>
           </li>
         ))}
       </ul>
-      <FieldForm action={superviseAction} name="typed" label={`Who is the ${role}?`} submit={`Make ${role} code`}
-        hidden={{ change: `${role}-code`, id: school.id }} inputProps={{ maxLength: 60 }} />
     </div>
   );
 }
@@ -60,7 +71,10 @@ async function Codes({ me, school, role }: { me: Me; school: School; role: "teac
 /** One school, for its principal or the super admin. */
 export async function SchoolDashboard({ me, school, search }: { me: Me; school: School; search: string }) {
   const admin = me.role === "admin";
-  const { totals, principals, teachers, students, classes } = await overview(await getDb(), me.id, school.id, search);
+  const db = await getDb();
+  const [{ totals, principals, teachers, students, classes }, programs, offered] = await Promise.all([
+    overview(db, me.id, school.id, search), allPrograms(db), programsAt(db, school.id),
+  ]);
   const none = <p className="empty">{search ? "Nothing matches your search." : "None yet."}</p>;
   const more = (shown: number) =>
     shown === LIST_LIMIT && <p className="note">Showing the first {LIST_LIMIT}. Search to find others.</p>;
@@ -70,12 +84,12 @@ export async function SchoolDashboard({ me, school, search }: { me: Me; school: 
         <section>
           {admin && <p><Link href="/admin/dashboard">Back to all schools</Link></p>}
           <h1>{admin ? school.name : "Whole school"}</h1>
-          {admin && <><h2>Principals</h2>{principals.length ? <People people={principals} kind="principal" /> : none}</>}
+          {admin && <><h2>Principals</h2>{principals.length ? <People people={principals} kind="principal" message={false} /> : none}</>}
           <h2 id="teachers">Teachers ({totals.teachers})</h2>
-          {teachers.length ? <People people={teachers} kind="teacher" /> : none}
+          {teachers.length ? <People people={teachers} kind="teacher" message={!admin} /> : none}
           {more(teachers.length)}
           <h2 id="students">Students ({totals.students})</h2>
-          {students.length ? <People people={students} kind="student" /> : none}
+          {students.length ? <People people={students} kind="student" message={!admin} /> : none}
           {more(students.length)}
           <h2 id="classes">Classes ({totals.classes})</h2>
           {classes.length === 0 && none}
@@ -105,6 +119,11 @@ export async function SchoolDashboard({ me, school, search }: { me: Me; school: 
           {!admin && <IdCard name={me.name} no={me.student_no} role="principal" />}
           {admin && <Codes me={me} school={school} role="principal" />}
           <Codes me={me} school={school} role="teacher" />
+          <details className="panel" open={offered.length === 0}>
+            <summary>Courses and strands ({offered.length})</summary>
+            <p className="note">Students find this school under each one you tick.{offered.length === 0 && " Until then, it is only in the list of all schools."}</p>
+            <ProgramsForm school={school.id} programs={programs} offered={offered.map((p) => p.id)} />
+          </details>
           <form className="panel field-form" action={`/${me.role}/dashboard`} role="search">
             {admin && <input type="hidden" name="school" value={school.id} />}
             <div className="field">

@@ -1,33 +1,105 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { Message } from "@/lib/messages";
+import { EMOJI, isBigEmoji, MAX_CHOICES, REACTIONS } from "@/lib/chatkit";
+import type { ChatUpdate, Conversation, Message } from "@/lib/messages";
 
 const POLL_MS = 3000;
+const showOptions = (e: HTMLElement | null) => e?.scrollIntoView({ block: "nearest" });
+type Act = (data: Record<string, unknown>) => Promise<boolean>;
 
-export function Chat({ id, side, me, initial }: { id: number; side: string; me: number; initial: Message[] }) {
-  const [messages, setMessages] = useState(initial);
-  const [draft, setDraft] = useState("");
+function PollMaker({ act, close }: { act: Act; close: () => void }) {
+  const [question, setQuestion] = useState("");
+  const [choices, setChoices] = useState(["", ""]);
+  const [busy, setBusy] = useState(false);
+  return (
+    <form className="tool field-form" aria-label="New poll" onSubmit={async (e) => {
+      e.preventDefault();
+      setBusy(true);
+      if (await act({ do: "poll", body: question, choices })) close();
+      else setBusy(false);
+    }}>
+      <div className="field">
+        <label htmlFor="poll-q">Question</label>
+        <input id="poll-q" value={question} onChange={(e) => setQuestion(e.target.value)} required maxLength={200} placeholder="e.g. When should we meet?" />
+      </div>
+      {choices.map((c, i) => (
+        <div className="field" key={i}>
+          <label htmlFor={`poll-${i}`}>Choice {i + 1}</label>
+          <input id={`poll-${i}`} value={c} required={i < 2} maxLength={80}
+            onChange={(e) => setChoices(choices.map((old, j) => (j === i ? e.target.value : old)))} />
+        </div>
+      ))}
+      <div className="row">
+        <button className="button" disabled={busy}>Send poll</button>
+        {choices.length < MAX_CHOICES && <button type="button" className="button quiet" onClick={() => setChoices([...choices, ""])}>Add a choice</button>}
+        <button type="button" className="button quiet" onClick={close}>Cancel</button>
+      </div>
+    </form>
+  );
+}
+
+function PollResult({ m, act }: { m: Message; act: Act }) {
+  const choices = m.choices ?? [];
+  const total = choices.reduce((n, c) => n + c.votes, 0);
+  return (
+    <div className="poll" role="group" aria-label={`Poll: ${m.body}`}>
+      <strong>{m.body}</strong>
+      {choices.map((c, i) => (
+        <button key={i} type="button" className="choice" aria-pressed={c.mine} onClick={() => void act({ do: "vote", message: m.id, choice: i + 1 })}>
+          <span className="bar" style={{ width: `${total ? (c.votes / total) * 100 : 0}%` }} />
+          <span>{c.text}</span><span>{c.votes}</span>
+        </button>
+      ))}
+      <span className="note">{total} {total === 1 ? "vote" : "votes"}. Tap a choice to vote or change your vote.</span>
+    </div>
+  );
+}
+
+function Body({ m, act }: { m: Message; act: Act }) {
+  if (m.deleted) return <p className="gone">{m.body}</p>;
+  if (m.kind === "poll") return <PollResult m={m} act={act} />;
+  if (m.kind === "pick") return <p className="pick"><span aria-hidden="true">🎲 </span>Picked at random: <strong>{m.body}</strong></p>;
+  return <p className={isBigEmoji(m.body) ? "big" : undefined}>{m.body}</p>;
+}
+
+export function Chat({ id, side, me, initial, intro, kind, leads }: {
+  id: number; side: string; me: number; initial: ChatUpdate; intro: string; kind: Conversation["kind"]; leads: boolean;
+}) {
+  const [messages, setMessages] = useState(initial.messages);
+  const [pinned, setPinned] = useState(initial.pinned);
+  const [draft, setDraft] = useState(intro);
   const [error, setError] = useState("");
   const [sending, setSending] = useState(false);
-  const last = useRef(initial.at(-1)?.id ?? 0);
+  const [open, setOpen] = useState(0);
+  const [tool, setTool] = useState<"" | "emoji" | "poll">("");
+  const [replyTo, setReplyTo] = useState<Message>();
+  const last = useRef(initial.messages.at(-1)?.id ?? 0);
+  const revision = useRef(initial.revision);
   const list = useRef<HTMLOListElement>(null);
+  const box = useRef<HTMLTextAreaElement>(null);
 
-  const sync = useCallback(async (body?: string) => {
-    const res = await fetch(`/api/messages/${id}?after=${last.current}`, body === undefined ? { headers: { "x-side": side } } : {
+  const sync = useCallback(async (data?: Record<string, unknown>) => {
+    const res = await fetch(`/api/messages/${id}?after=${last.current}&since=${revision.current}`, data === undefined ? { headers: { "x-side": side } } : {
       method: "POST",
       headers: { "content-type": "application/json", "x-side": side },
-      body: JSON.stringify({ body }),
+      body: JSON.stringify(data),
     });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error ?? "Something went wrong. Try again.");
-    const fresh: Message[] = data.messages;
-    // A poll and a send can overlap and return the same message, so skip known ids.
-    setMessages((old) => {
-      const seen = new Set(old.map((m) => m.id));
-      return [...old, ...fresh.filter((m) => !seen.has(m.id))].sort((a, b) => a.id - b.id);
+    const got = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(got.error ?? "Something went wrong. Try again.");
+    const update: ChatUpdate = got;
+    // Two answers can arrive out of order. An older one must not undo a newer one.
+    const old = update.revision < revision.current;
+    setMessages((before) => {
+      const known = new Map(before.map((m) => [m.id, m]));
+      for (const m of update.messages) if (!old || !known.has(m.id)) known.set(m.id, m);
+      return [...known.values()].sort((a, b) => a.id - b.id);
     });
-    last.current = Math.max(last.current, fresh.at(-1)?.id ?? 0);
+    if (!old) {
+      setPinned(update.pinned);
+      revision.current = update.revision;
+    }
+    last.current = Math.max(last.current, update.messages.at(-1)?.id ?? 0);
   }, [id, side]);
 
   useEffect(() => {
@@ -52,45 +124,123 @@ export function Chat({ id, side, me, initial }: { id: number; side: string; me: 
     list.current?.scrollTo({ top: list.current.scrollHeight });
   }, [messages.length]);
 
+  /** Does one thing in the chat. False if it was refused. */
+  const act: Act = async (data) => {
+    try {
+      await sync(data);
+      setError("");
+      setOpen(0);
+      return true;
+    } catch (e) {
+      setError(e instanceof TypeError ? "Can't reach the server. Try again." : (e as Error).message);
+      return false;
+    }
+  };
+
   async function send() {
     const body = draft.trim();
     if (!body || sending) return;
     setSending(true);
-    try {
-      await sync(body);
+    if (await act({ do: "send", body, reply_to: replyTo?.id })) {
       setDraft("");
-      setError("");
-    } catch (e) {
-      setError(e instanceof TypeError ? "Can't reach the server. Your message is still here." : (e as Error).message);
-    } finally {
-      setSending(false);
+      setReplyTo(undefined);
+      setTool("");
     }
+    setSending(false);
   }
 
+  const canRun = kind !== "direct" && leads;
   return (
     <div className="chat">
+      {pinned.length > 0 && (
+        <section className="pins" aria-label="Pinned messages">
+          <h2>Pinned</h2>
+          <ul>
+            {pinned.map((p) => (
+              <li key={p.id}>
+                <p><strong>{p.sender}:</strong> {p.body}</p>
+                {leads && <button type="button" className="textlink" onClick={() => void act({ do: "unpin", message: p.id })}>Unpin</button>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <ol className="chat-list" ref={list} aria-live="polite" aria-label="Messages" tabIndex={0}>
-        {messages.length === 0 && <li className="empty">No messages yet. Say hello.</li>}
+        {messages.length === 0 && <li className="empty">No messages yet. {intro ? "Your introduction is ready below." : "Say hello."}</li>}
         {messages.map((m, i) => (
           <li key={m.id} className={m.sender_id === me ? "msg mine" : "msg"}>
             {m.sender_id !== me && messages[i - 1]?.sender_id !== m.sender_id && <span className="msg-from">{m.sender}</span>}
-            <p>{m.body}</p>
-            {/* The server and the reader can be in different time zones. */}
-            <time dateTime={m.created_at} suppressHydrationWarning>
-              {new Date(m.created_at).toLocaleTimeString("en-PH", { hour: "numeric", minute: "2-digit" })}
-            </time>
+            {m.reply && <blockquote><strong>{m.reply.sender}</strong> {m.reply.body}</blockquote>}
+            <Body m={m} act={act} />
+            {m.reactions.length > 0 && (
+              <div className="reactions">
+                {m.reactions.map((r) => (
+                  <button key={r.emoji} type="button" aria-pressed={r.mine} title={r.names.join(", ")}
+                    aria-label={`${r.emoji} from ${r.names.join(", ")}`} onClick={() => void act({ do: "react", message: m.id, emoji: r.emoji })}>
+                    {r.emoji} {r.names.length}
+                  </button>
+                ))}
+              </div>
+            )}
+            <div className="msg-foot">
+              {/* The server and the reader can be in different time zones. */}
+              <time dateTime={m.created_at} suppressHydrationWarning>
+                {new Date(m.created_at).toLocaleTimeString("en-PH", { hour: "numeric", minute: "2-digit" })}
+              </time>
+              {!m.deleted && (
+                <button type="button" className="more" aria-expanded={open === m.id} aria-label={`Options for the message from ${m.sender_id === me ? "you" : m.sender}`}
+                  onClick={() => setOpen(open === m.id ? 0 : m.id)}>React or reply</button>
+              )}
+            </div>
+            {open === m.id && !m.deleted && (
+              // It can open below the edge of the list, so bring it into view.
+              <div className="options" ref={showOptions}>
+                {REACTIONS.map((e) => (
+                  <button key={e} type="button" className="emoji" aria-label={`React with ${e}`} onClick={() => void act({ do: "react", message: m.id, emoji: e })}>{e}</button>
+                ))}
+                <button type="button" onClick={() => { setReplyTo(m); setOpen(0); box.current?.focus(); }}>Reply</button>
+                {leads && <button type="button" onClick={() => void act({ do: m.pinned ? "unpin" : "pin", message: m.id })}>{m.pinned ? "Unpin" : "Pin"}</button>}
+                {(m.sender_id === me || (kind === "class" && leads)) && (
+                  <button type="button" className="bad" onClick={() => { if (confirm("Delete this message for everyone? This can't be undone.")) void act({ do: "delete", message: m.id }); }}>Delete</button>
+                )}
+              </div>
+            )}
           </li>
         ))}
       </ol>
       {error && <p className="note error" role="alert">{error}</p>}
+      {tool === "poll" && <PollMaker act={act} close={() => setTool("")} />}
+      {tool === "emoji" && (
+        <div className="tool options" role="group" aria-label="Emoji">
+          {EMOJI.map((e) => <button key={e} type="button" className="emoji" onClick={() => { setDraft((d) => d + e); box.current?.focus(); }}>{e}</button>)}
+        </div>
+      )}
+      {intro && draft === intro && messages.length === 0 && (
+        <p className="notice">We wrote this introduction from your details. Change it or add your question, then press Send.</p>
+      )}
+      {replyTo && (
+        <p className="replying">
+          <span>Replying to <strong>{replyTo.sender}</strong>: {replyTo.body.slice(0, 80)}</span>
+          <button type="button" className="textlink" onClick={() => setReplyTo(undefined)}>Cancel reply</button>
+        </p>
+      )}
       <form className="composer" onSubmit={(e) => { e.preventDefault(); void send(); }}>
-        <textarea aria-label="Message" placeholder="Write a message" rows={1} maxLength={2000} value={draft}
+        <textarea ref={box} aria-label="Message" placeholder="Write a message" rows={1} maxLength={2000} value={draft}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void send(); }
           }} />
         <button className="button" disabled={sending || !draft.trim()}>Send</button>
       </form>
+      <div className="tools">
+        <button type="button" aria-expanded={tool === "emoji"} onClick={() => setTool(tool === "emoji" ? "" : "emoji")}>Emoji</button>
+        {canRun && (
+          <>
+            <button type="button" aria-expanded={tool === "poll"} onClick={() => setTool(tool === "poll" ? "" : "poll")}>Start a poll</button>
+            <button type="button" onClick={() => void act({ do: "pick" })}>Pick a student at random</button>
+          </>
+        )}
+      </div>
     </div>
   );
 }
