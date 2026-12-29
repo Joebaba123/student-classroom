@@ -15,7 +15,7 @@ export function SchoolPicker({ schools }: { schools: { slug: string; name: strin
         <label htmlFor="school">School name</label>
         <input id="school" type="search" autoComplete="off" value={typed} onChange={(e) => setTyped(e.target.value)} />
       </div>
-      <ul className="rows" aria-label="Schools">
+      <ul className="ledger" aria-label="Schools">
         {found.map((s) => <li key={s.slug}><Link href={`/s/${s.slug}`}>{s.name}</Link></li>)}
       </ul>
       {found.length === 0 && (

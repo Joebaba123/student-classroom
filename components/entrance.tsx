@@ -8,7 +8,8 @@ import { ENTRANCES, entrancePath, schoolRole } from "@/lib/roles";
 import { findSchool, type School } from "@/lib/schools";
 import { currentStudent } from "@/lib/session";
 import { FieldForm } from "./forms";
-import { IdCard, Site } from "./shell";
+import { IdCard } from "./idcard";
+import { Site } from "./shell";
 import { StudentSignUp } from "./student-form";
 
 /** `course` is the course or strand chosen on the way here, so that sign-up can fill it in. */
@@ -68,7 +69,7 @@ export async function Landing({ role, school, course }: Props) {
         {school && <p><Link href={withCourse(`/s/${school.slug}`, course)}>Back to {school.name}</Link></p>}
         <p className="note">This is a test version. Please use a made-up name.</p>
       </div>
-      <IdCard name="Your name here" no={`${prefix}-······`} role={role} />
+      <IdCard school={school?.name} no={`${prefix}-······`} role={role} />
     </main></Site>
   );
 }

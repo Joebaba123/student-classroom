@@ -3,7 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { joinClassAction } from "@/app/actions";
 import { FieldForm } from "@/components/forms";
-import { IdCard, Shell } from "@/components/shell";
+import { IdCard } from "@/components/idcard";
+import { Shell } from "@/components/shell";
 import { AdminDashboard } from "@/components/admin";
 import { SchoolDashboard } from "@/components/principal";
 import { TeacherDashboard } from "@/components/teacher";
@@ -51,7 +52,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           )}
         </section>
         <aside>
-          <IdCard name={me.name} no={me.student_no} about={studies(me)} />
+          <IdCard school={me.school} name={me.name} no={me.student_no} about={studies(me)} />
           {me.last_name ? <p><Link href="/student/details">Change my year or course</Link></p> : (
             <div className="panel codebox">
               <h2>Complete your details</h2>

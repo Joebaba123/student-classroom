@@ -1,15 +1,16 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createClassAction, createClassGroupAction, manageClassAction, openChatAction } from "@/app/actions";
-import type { Student } from "@/lib/accounts";
+import type { Me } from "@/lib/accounts";
 import { getDb } from "@/lib/db";
 import { getTaught, listTaught } from "@/lib/teaching";
 import { ButtonForm, FieldForm, PickForm } from "./forms";
-import { IdCard, Shell } from "./shell";
+import { IdCard } from "./idcard";
+import { Shell } from "./shell";
 
 const count = (n: number, thing: string) => `${n} ${thing}${n === 1 ? "" : "s"}`;
 
-export async function TeacherDashboard({ me }: { me: Student }) {
+export async function TeacherDashboard({ me }: { me: Me }) {
   const classes = await listTaught(await getDb(), me.id);
   return (
     <Shell>
@@ -33,7 +34,7 @@ export async function TeacherDashboard({ me }: { me: Student }) {
           )}
         </section>
         <aside>
-          <IdCard name={me.name} no={me.student_no} role="teacher" />
+          <IdCard school={me.school} name={me.name} no={me.student_no} role="teacher" />
           <div className="panel">
             <FieldForm action={createClassAction} name="name" label="New class name" submit="Create class"
               hint="You'll get a code to share." inputProps={{ maxLength: 60 }}
@@ -45,7 +46,7 @@ export async function TeacherDashboard({ me }: { me: Student }) {
   );
 }
 
-export async function TeacherClass({ me, id }: { me: Student; id: number }) {
+export async function TeacherClass({ me, id }: { me: Me; id: number }) {
   const cls = await getTaught(await getDb(), me.id, id);
   if (!cls) notFound();
   return (

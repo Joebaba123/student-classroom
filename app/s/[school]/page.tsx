@@ -29,7 +29,7 @@ export default async function SchoolPage(props: Props) {
         <h1>{school.name}</h1>
       </div>
       <p>Who are you?</p>
-      <ul className="choices">
+      <ul className="ledger choices">
         <li>
           <Link href={to("student")}>I&apos;m a student</Link>
           <p>Get your ID right away.</p>

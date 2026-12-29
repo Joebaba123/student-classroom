@@ -49,15 +49,15 @@ test("two classmates form a group and message each other", async ({ page, browse
   await friend.getByRole("listitem", { name: group }).getByRole("button", { name: "Join group" }).click();
   await friend.getByRole("button", { name: "Group chat" }).click();
   await page.getByRole("button", { name: "Group chat" }).click();
-  await expect(page.getByText("No messages yet")).toBeVisible();
+  await expect(page.getByText("No messages yet. Say hello.")).toBeVisible();
 
   await page.getByLabel("Message", { exact: true }).fill("<b>Kumusta</b>, group!");
   await page.getByRole("button", { name: "Send" }).click();
   // Arrives by polling, and shows markup as plain text.
-  await expect(friend.getByText("<b>Kumusta</b>, group!")).toBeVisible();
+  await expect(friend.locator(".msg").getByText("<b>Kumusta</b>, group!")).toBeVisible();
   await friend.getByLabel("Message", { exact: true }).fill("Hello back");
   await friend.keyboard.press("Enter");
-  await expect(page.getByText("Hello back")).toHaveCount(1);
+  await expect(page.locator(".msg").getByText("Hello back")).toHaveCount(1);
 });
 
 test("a stranger can't open someone else's class or chat", async ({ page, browser, request }) => {

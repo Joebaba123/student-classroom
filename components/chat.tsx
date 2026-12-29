@@ -1,8 +1,16 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { EMOJI, isBigEmoji, MAX_CHOICES, REACTIONS } from "@/lib/chatkit";
 import type { ChatUpdate, Conversation, Message } from "@/lib/messages";
+import { Avatar } from "./avatar";
+
+// One time zone, so that the server and every reader agree on the time and day.
+const PH = { timeZone: "Asia/Manila" } as const;
+const time = new Intl.DateTimeFormat("en-PH", { ...PH, hour: "numeric", minute: "2-digit" });
+const day = new Intl.DateTimeFormat("en-PH", { ...PH, weekday: "long", month: "long", day: "numeric" });
+const dayOf = (m?: Message) => m && day.format(new Date(m.created_at));
 
 const POLL_MS = 3000;
 const showOptions = (e: HTMLElement | null) => e?.scrollIntoView({ block: "nearest" });
@@ -78,6 +86,15 @@ export function Chat({ id, side, me, initial, intro, kind, leads, readOnly }: {
   const revision = useRef(initial.revision);
   const list = useRef<HTMLOListElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
+  const router = useRouter();
+  // Changes when a message arrives or is deleted. The list of chats beside this one shows the latest.
+  const shape = messages.map((m) => (m.deleted ? -m.id : m.id)).join();
+  const shown = useRef(shape);
+  useEffect(() => {
+    if (shown.current === shape) return;
+    shown.current = shape;
+    router.refresh();
+  }, [shape, router]);
 
   const sync = useCallback(async (data?: Record<string, unknown>) => {
     const res = await fetch(`/api/messages/${id}?after=${last.current}&since=${revision.current}`, data === undefined ? { headers: { "x-side": side } } : {
@@ -167,9 +184,14 @@ export function Chat({ id, side, me, initial, intro, kind, leads, readOnly }: {
       )}
       <ol className="chat-list" ref={list} aria-live="polite" aria-label="Messages" tabIndex={0}>
         {messages.length === 0 && <li className="empty">No messages yet. {intro ? "Your introduction is ready below." : !readOnly && "Say hello."}</li>}
-        {messages.map((m, i) => (
-          <li key={m.id} className={m.sender_id === me ? "msg mine" : "msg"}>
-            {m.sender_id !== me && messages[i - 1]?.sender_id !== m.sender_id && <span className="msg-from">{m.sender}</span>}
+        {messages.map((m, i) => {
+          const newDay = dayOf(m) !== dayOf(messages[i - 1]);
+          const first = newDay || messages[i - 1].sender_id !== m.sender_id;
+          return (
+          <Fragment key={m.id}>
+          {newDay && <li className="day">{dayOf(m)}</li>}
+          <li className={`msg${m.sender_id === me ? " mine" : ""}${first ? " first" : ""}`}>
+            {m.sender_id !== me && first && <><Avatar name={m.sender} /><span className="msg-from">{m.sender}</span></>}
             {m.reply && <blockquote><strong>{m.reply.sender}</strong> {m.reply.body}</blockquote>}
             <Body m={m} act={act} readOnly={readOnly} />
             {m.reactions.length > 0 && (
@@ -183,10 +205,7 @@ export function Chat({ id, side, me, initial, intro, kind, leads, readOnly }: {
               </div>
             )}
             <div className="msg-foot">
-              {/* The server and the reader can be in different time zones. */}
-              <time dateTime={m.created_at} suppressHydrationWarning>
-                {new Date(m.created_at).toLocaleTimeString("en-PH", { hour: "numeric", minute: "2-digit" })}
-              </time>
+              <time dateTime={m.created_at}>{time.format(new Date(m.created_at))}</time>
               {!m.deleted && !readOnly && (
                 <button type="button" className="more" aria-expanded={open === m.id} aria-label={`Options for the message from ${m.sender_id === me ? "you" : m.sender}`}
                   onClick={() => setOpen(open === m.id ? 0 : m.id)}>React or reply</button>
@@ -206,7 +225,9 @@ export function Chat({ id, side, me, initial, intro, kind, leads, readOnly }: {
               </div>
             )}
           </li>
-        ))}
+          </Fragment>
+          );
+        })}
       </ol>
       {error && <p className="note error" role="alert">{error}</p>}
       {tool === "poll" && <PollMaker act={act} close={() => setTool("")} />}
