@@ -3,7 +3,7 @@ import type { NextConfig } from "next";
 const config: NextConfig = {
   // Baked in at build time so /api/health can say which commit is live.
   env: { APP_VERSION: process.env.APP_VERSION ?? "dev" },
-  serverExternalPackages: ["pg", "@electric-sql/pglite"],
+  serverExternalPackages: ["pg", "@electric-sql/pglite", "nodemailer"],
   // The embedded database is only for local use.
   outputFileTracingExcludes: { "/*": ["node_modules/@electric-sql/**"] },
   poweredByHeader: false,

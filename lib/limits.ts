@@ -7,6 +7,8 @@ export const LIMITS = {
   password: { max: 100, minutes: 15, counts: "guesses" },
   "staff-code": { max: 20, minutes: 60, counts: "guesses" },
   "class-code": { max: 20, minutes: 60, counts: "guesses" },
+  reset: { max: 60, minutes: 60, counts: "successes" },
+  mail: { max: 8, minutes: 60, counts: "successes" },
   "sign-up": { max: 300, minutes: 60, counts: "successes" },
 } as const;
 

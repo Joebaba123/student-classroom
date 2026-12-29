@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { getId as signUp, SAMPLE, section, signOut } from "./people";
+import { getId as signUp, SAMPLE, section, signOut, enterCode } from "./people";
 
 const getId = (page: Page, name: string) => signUp(page, `${SAMPLE}/student`, name);
 
@@ -32,6 +32,7 @@ test("get an ID, join a class, see it on the dashboard, sign back in", async ({ 
   await page.getByRole("textbox", { name: "Student ID" }).fill(no.toLowerCase());
   await page.getByLabel("Password").fill("made-up-pass");
   await page.getByRole("button", { name: "Sign in" }).click();
+  await enterCode(page);
   await expect(page.getByRole("link", { name: "General Mathematics" })).toBeVisible();
 });
 

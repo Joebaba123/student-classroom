@@ -29,6 +29,8 @@ export interface Me extends Student {
   level: Level | null;
   /** Whether their last visit was recorded a while ago. */
   stale: boolean;
+  /** Set once a code sent there came back. */
+  email: string | null;
 }
 
 export const SESSION_DAYS = 14;
@@ -62,7 +64,7 @@ const derive = (password: string, salt: Buffer) =>
     scrypt(password, salt, 32, (e, key) => (e ? reject(e) : resolve(key))),
   );
 
-async function hashPassword(password: string): Promise<string> {
+export async function hashPassword(password: string): Promise<string> {
   const salt = randomBytes(16);
   return `${salt.toString("hex")}:${(await derive(password, salt)).toString("hex")}`;
 }
@@ -111,21 +113,27 @@ async function tryPassword(db: Db, id: number | undefined, password: string): Pr
   return ok;
 }
 
+export async function confirmPassword(db: Db, id: number, password: string): Promise<void> {
+  if (!(await tryPassword(db, id, password))) throw new WrongGuess("That isn't your current password.");
+}
+
 /** Replaces the password and signs the person out everywhere. */
 export async function changePassword(db: Db, id: number, current: string, next: string): Promise<void> {
   const [me] = await db.query<{ name: string }>("select name from students where id = $1", [id]);
   if (!me) throw new UserError("That account no longer exists.");
   checkPassword(next, me.name);
   if (current === next) throw new UserError("Choose a password that is different from the one you have now.");
-  if (!(await tryPassword(db, id, current))) throw new WrongGuess("That isn't your current password.");
+  await confirmPassword(db, id, current);
   const hash = await hashPassword(next);
   await db.tx(async (q) => {
     await q.query("update students set password_hash = $2 where id = $1", [id, hash]);
     await q.query("delete from sessions where student_id = $1", [id]);
+    await q.query("delete from trusted_devices where student_id = $1", [id]);
   });
 }
 
 export async function endAllSessions(db: Db, id: number): Promise<void> {
+  await db.query("delete from trusted_devices where student_id = $1", [id]);
   await db.query("delete from sessions where student_id = $1", [id]);
 }
 
@@ -134,10 +142,10 @@ export async function countSessions(db: Db, id: number): Promise<number> {
   return n;
 }
 
-export async function signIn(db: Db, typedNo: string, password: string, role: Role, schoolId: number | null): Promise<Student> {
+export async function signIn(db: Db, typedNo: string, password: string, role: Role, schoolId: number | null): Promise<Student & { email: string | null }> {
   const studentNo = normalizeStudentNo(typedNo, role);
   if (!studentNo.startsWith(ENTRANCES[role].prefix)) throw new UserError(`That isn't a ${ENTRANCES[role].noun} ID. Go back and choose your own kind of ID.`);
-  const [row] = await db.query<Student>("select id, student_no, name, role, school_id from students where student_no = $1", [studentNo]);
+  const [row] = await db.query<Student & { email: string | null }>("select id, student_no, name, role, school_id, email from students where student_no = $1", [studentNo]);
   if (!(await tryPassword(db, row?.id, password)) || !row) throw new WrongGuess("That ID and password don't match.");
   // Said only after the right password, so it gives nothing away to a guesser.
   if (row.school_id !== schoolId) throw new UserError("That ID belongs to a different school. Go back and choose your own school.");
@@ -160,7 +168,7 @@ export async function createSession(db: Db, studentId: number): Promise<string> 
 export async function studentForToken(db: Db, token: string): Promise<Me | undefined> {
   const [student] = await db.query<Me>(
     `select s.id, s.student_no, s.name, s.role, s.school_id, c.name as school, c.slug as school_slug,
-       s.last_name, s.first_name, s.middle_initial, s.suffix, s.year_level, p.short as program, p.slug as program_slug, p.level,
+       s.last_name, s.first_name, s.middle_initial, s.suffix, s.year_level, s.email, p.short as program, p.slug as program_slug, p.level,
        coalesce(s.last_seen_at < now() - interval '30 seconds', true) as stale
      from sessions x join students s on s.id = x.student_id left join schools c on c.id = s.school_id
        left join programs p on p.id = s.program_id

@@ -2,11 +2,14 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { changePassword, endAllSessions, normalizeStudentNo, signIn, type Role } from "@/lib/accounts";
+import { after } from "next/server";
+import { changePassword, confirmPassword, endAllSessions, normalizeStudentNo, signIn, type Role } from "@/lib/accounts";
+import { finishChallenge, getChallenge, issueCode, setEmail, startChallenge, startReset } from "@/lib/challenges";
 import { createGroup, joinClass, joinGroup, leaveGroup } from "@/lib/classes";
 import { getDb, type Db } from "@/lib/db";
 import { UserError, WrongGuess } from "@/lib/errors";
 import { limited } from "@/lib/limits";
+import { sendCode, sendEmailChanged } from "@/lib/mail";
 import { openClassChat, openDirectChat, openGroupChat } from "@/lib/messages";
 import { toId } from "@/lib/params";
 import { setPrograms } from "@/lib/programs";
@@ -15,8 +18,8 @@ import { addSchool, cancelInvite, createInvite, deleteSchool, findSchool, rename
 import { signUpStudent, updateStudent, type StudentForm } from "@/lib/students";
 import { deleteAccount, deleteClass } from "@/lib/supervising";
 import { allowBack, changeCode, createClass, createClassGroup, deleteClassChat, deleteGroup, removeStudent, setGroup } from "@/lib/teaching";
-import { connection, requireStudent, startSession, stopSession } from "@/lib/session";
-import { markFixed, record, recordWrongPassword } from "@/lib/watching";
+import { challengeToken, connection, deviceIsTrusted, dropChallenge, keepChallenge, requireStudent, startSession, stopSession, trustThisDevice } from "@/lib/session";
+import { markFixed, record, recordWrongPassword, reportProblem } from "@/lib/watching";
 
 export interface FormState {
   error?: string;
@@ -74,9 +77,9 @@ export async function signUpAction(_: FormState, form: FormData): Promise<FormSt
     }
   });
   if ("state" in r) return { ...r.state, extra: code };
-  await startSession(r.ok, school?.slug);
   await record(db, r.ok, `got a new ${role} ID`);
-  redirect(`/${role}/welcome`);
+  await keepChallenge(await startChallenge(db, { studentId: r.ok.id, purpose: "email", next: "welcome", email: null }));
+  redirect("/verify");
 }
 
 async function signUpStudentAction(form: FormData): Promise<FormState> {
@@ -86,9 +89,9 @@ async function signUpStudentAction(form: FormData): Promise<FormState> {
   const r = await attempt("", async () =>
     limited(db, "sign-up", await connection(), () => signUpStudent(db, school, values, text(form, "password"))));
   if ("state" in r) return { ...r.state, values };
-  await startSession(r.ok, school?.slug);
   await record(db, r.ok, "got a new student ID");
-  redirect("/student/welcome");
+  await keepChallenge(await startChallenge(db, { studentId: r.ok.id, purpose: "email", next: "welcome", email: null }));
+  redirect("/verify");
 }
 
 export async function updateStudentAction(_: FormState, form: FormData): Promise<FormState> {
@@ -115,9 +118,114 @@ export async function signInAction(_: FormState, form: FormData): Promise<FormSt
     }
   });
   if ("state" in r) return r.state;
-  await startSession(r.ok, school?.slug);
-  await record(db, r.ok, "signed in");
-  redirect(`/${role}/dashboard`);
+  const { id, email } = r.ok;
+  if (email && (await deviceIsTrusted(r.ok))) {
+    await startSession(r.ok, school?.slug);
+    await record(db, r.ok, "signed in");
+    redirect(`/${role}/dashboard`);
+  }
+  // Someone from before emails were asked for confirms one now.
+  const token = await startChallenge(db, { studentId: id, purpose: email ? "sign-in" : "email", next: "dashboard", email });
+  const sent = await attempt(no, () => deliver(db, token));
+  if ("state" in sent) return sent.state;
+  await keepChallenge(token);
+  redirect("/verify");
+}
+
+/** Emails a new code. A reset sends it after answering, so that the time taken doesn't show whether the ID exists. */
+async function deliver(db: Db, token: string): Promise<void> {
+  const send = async () => {
+    try {
+      await issueCode(db, token, sendCode);
+    } catch (e) {
+      if (e instanceof UserError) throw e;
+      console.error("Could not send an email:", e);
+      await reportProblem(db, { source: "server", message: `Email could not be sent. ${e instanceof Error ? e.message.replace(/\S+@\S+/g, "(address)") : ""}`, place: "/verify" });
+      throw new UserError("We couldn't send the email. Check the address, or try again in a few minutes.");
+    }
+  };
+  if ((await getChallenge(db, token))?.purpose === "reset") after(() => send().catch((e) => { if (!(e instanceof UserError)) throw e; }));
+  else await send();
+}
+
+/** Saves the address to confirm and sends a code there. */
+export async function sendCodeAction(_: FormState, form: FormData): Promise<FormState> {
+  const email = text(form, "email");
+  const db = await getDb();
+  const token = await challengeToken();
+  const r = await attempt(email, async () => {
+    await setEmail(db, token, email);
+    try {
+      await deliver(db, token);
+    } catch (e) {
+      await setEmail(db, token); // Asks again, because the address may be what's wrong.
+      throw e;
+    }
+  });
+  if ("state" in r) return r.state;
+  revalidatePath("/verify");
+  return {};
+}
+
+export async function resendCodeAction(): Promise<FormState> {
+  const db = await getDb();
+  const token = await challengeToken();
+  const r = await attempt("", () => deliver(db, token));
+  return "state" in r ? r.state : { saved: true };
+}
+
+export async function otherEmailAction(): Promise<void> {
+  await attempt("", async () => setEmail(await getDb(), await challengeToken()));
+  revalidatePath("/verify");
+}
+
+export async function checkCodeAction(_: FormState, form: FormData): Promise<FormState> {
+  const db = await getDb();
+  const token = await challengeToken();
+  const code = text(form, "code");
+  const r = await attempt(code, async () => {
+    if (text(form, "new") !== text(form, "again")) throw new UserError("The two new passwords aren't the same.");
+    return finishChallenge(db, token, code, text(form, "new"));
+  });
+  if ("state" in r) return r.state;
+  const { student, purpose, next, email, oldEmail } = r.ok;
+  if (!student) return {};
+  await dropChallenge();
+  if (oldEmail && oldEmail !== email) after(() => sendEmailChanged(oldEmail).catch((e) => console.error("Could not tell the old address:", e)));
+  await record(db, student, purpose === "reset" ? "reset their password" : next === "dashboard" ? "signed in" : "confirmed their email");
+  // Changing the address doesn't sign anyone in.
+  if (next === "security") redirect(`/${student.role}/security`);
+  await startSession(student, student.school_slug ?? undefined);
+  if (form.has("trust")) await trustThisDevice(student);
+  redirect(`/${student.role}/${next}`);
+}
+
+export async function forgotPasswordAction(_: FormState, form: FormData): Promise<FormState> {
+  const no = text(form, "student_no");
+  const db = await getDb();
+  const { role, school } = await entranceOf(db, form);
+  if (role !== "admin" && !school) return { error: "Choose your school first.", value: no };
+  const r = await attempt(no, async () => limited(db, "reset", await connection(), () => startReset(db, normalizeStudentNo(no, role), role, school?.id ?? null)));
+  if ("state" in r) return r.state;
+  await keepChallenge(r.ok);
+  await deliver(db, r.ok);
+  redirect("/verify");
+}
+
+export async function changeEmailAction(_: FormState, form: FormData): Promise<FormState> {
+  const me = await requireStudent();
+  const email = text(form, "email");
+  const db = await getDb();
+  const r = await attempt(email, async () => {
+    await confirmPassword(db, me.id, text(form, "password"));
+    const token = await startChallenge(db, { studentId: me.id, purpose: "email", next: "security", email: null });
+    await setEmail(db, token, email);
+    await deliver(db, token);
+    return token;
+  });
+  if ("state" in r) return r.state;
+  await keepChallenge(r.ok);
+  redirect("/verify");
 }
 
 /** Signs out the side named in the form, or else the page's own, and returns to its entrance. */

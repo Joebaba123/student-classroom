@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import { getId, getTeacher, newPage, SAMPLE, section } from "./people";
+import { getId, getTeacher, newPage, SAMPLE, section, confirmEmail } from "./people";
 
 // Waiting for the other person's screen takes a few seconds each time, so these run side by side.
 test.describe.configure({ mode: "parallel" });
@@ -16,6 +16,7 @@ test("a student introduces themself to a teacher in private", async ({ page: tea
   await student.getByLabel("Password").fill("made-up-pass");
   await student.getByLabel("Year or grade level").selectOption("Grade 12");
   await student.getByRole("button", { name: "Get my ID" }).click();
+  await confirmEmail(student);
   await student.getByRole("link", { name: "Go to my dashboard" }).click();
   await student.getByRole("link", { name: "Contact staff" }).click();
   await student.getByRole("listitem", { name }).getByRole("button", { name: "Message" }).click();
