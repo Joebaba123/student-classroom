@@ -119,6 +119,10 @@ legend { padding: 0 0 4px; }
 .sidebar nav > a { display: flex; align-items: center; gap: 8px; color: #dfe6f1; text-decoration: none; padding: 10px 18px; border-left: 4px solid transparent; }
 .sidebar nav > a:hover { background: #ffffff14; color: #fff; }
 .sidebar nav > a[aria-current] { background: var(--navy-deep); border-color: var(--gold); color: #fff; font-weight: 600; }
+.side-sections { padding: 2px 0 8px; }
+.side-sections a { display: block; color: #dfe6f1; text-decoration: none; font-size: .92rem; padding: 7px 18px 7px 36px; }
+.side-sections a:hover { background: #ffffff14; color: #fff; }
+.side-sections a[aria-current] { color: #fff; font-weight: 600; background: #ffffff1f; }
 .whoami { margin-top: auto; padding: 18px 18px 0; font-size: .87rem; color: #c9d4e5; }
 .whoami strong { color: #fff; }
 .whoami a { color: #fff; }
@@ -141,11 +145,18 @@ legend { padding: 0 0 4px; }
 .page.wide { max-width: none; padding: 0; }
 .page > h1 + .lead { margin-top: 6px; }
 .page .stack { margin-top: 22px; }
-.dash { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 28px 40px; align-items: start; }
-.dash > * { display: grid; gap: 14px; }
+/* One part at a time, chosen in the sidebar or the menu. */
+.dash { display: flex; flex-direction: column; gap: 16px; }
+.dash > section, .dash > aside { display: contents; }
 .dash .part, .dash .heading { display: grid; gap: 14px; }
-.dash > section > .part + .part { margin-top: 18px; }
-.dash .heading { margin-bottom: 8px; }
+.dash .part { order: 3; }
+.dash .part.top { order: 2; }
+.dash .part:not(.open) { display: none; }
+.dash .part > .panel, .dash .part > div > .panel { width: 100%; max-width: 520px; }
+.dash .part > details.panel { max-width: 720px; }
+@media (min-width: 700px) { .part > details fieldset { columns: 2; } .part > details legend { column-span: all; } }
+.dash .part.top > .panel { border: 0; padding: 0; }
+.dash .part.top .field-form { grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 8px; }
 .titlebar { display: flex; flex-wrap: wrap; gap: 14px; justify-content: space-between; align-items: flex-start; margin-bottom: 24px; padding-bottom: 18px; border-bottom: 1px solid var(--line); }
 .titlebar p { color: var(--soft); }
 .form-page .button { justify-self: start; }
@@ -191,7 +202,6 @@ legend { padding: 0 0 4px; }
 .codes li > .note { flex: 1 1 100%; }
 .codes .code { flex: 1; }
 .codes:empty { display: none; }
-.jump { display: flex; flex-wrap: wrap; gap: 6px 18px; }
 details.panel .field-form { margin-top: 12px; }
 
 /* Super admin */
@@ -289,20 +299,12 @@ details.panel .field-form { margin-top: 12px; }
 .toast :focus-visible { outline-color: var(--link); }
 
 @media (max-width: 1000px) {
-  /* One part at a time, chosen in the menu. */
-  .dash { display: flex; flex-direction: column; gap: 16px; align-items: stretch; }
-  .dash > section, .dash > aside { display: contents; }
-  .dash .part { order: 3; }
-  .dash > section > .part + .part { margin-top: 0; }
-  .dash .part.top { order: 2; }
-  .dash .part.top .field-form { grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 8px; }
-  .dash .part:not(.open) { display: none; }
   .app { display: flex; flex-direction: column; }
   .sidebar { position: sticky; z-index: 5; height: auto; flex: none; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; overflow: visible; }
   .sidebar .brand { padding: 10px 16px; }
   .sidebar nav { grid-column: 1 / -1; grid-row: 2; display: flex; overflow-x: auto; background: var(--navy-deep); padding: 0 6px; }
   .sidebar nav > a { border: 0; border-bottom: 3px solid transparent; padding: 10px 10px 8px; white-space: nowrap; font-size: .92rem; }
-  .whoami { display: none; }
+  .whoami, .side-sections { display: none; }
   .menu { display: block; padding-right: 12px; }
   .page { padding-top: 22px; }
   .page.wide { flex: 1; display: flex; flex-direction: column; }

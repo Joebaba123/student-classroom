@@ -12,14 +12,15 @@ async function openMenu(page: Page): Promise<boolean> {
   return true;
 }
 
-/** Goes to one part of the page with the menu. A wide screen shows every part, so there is nothing to press. */
+/** Goes to one part of the page, with the menu on a small screen or the sidebar on a wide one. */
 export async function section(page: Page, name: string) {
-  const link = page.locator(".menu-list a").filter({ hasText: new RegExp(`^${name}$`) });
-  await link.waitFor({ state: "attached" });
-  if (!(await openMenu(page))) return;
-  await link.click();
-  await expect(link).toHaveAttribute("aria-current", "true");
-  await expect(link).toBeHidden();
+  const link = (list: string) => page.locator(`${list} a`).filter({ hasText: new RegExp(`^${name}$`) });
+  await link(".side-sections").waitFor({ state: "attached" });
+  const small = await openMenu(page);
+  const chosen = link(small ? ".menu-list" : ".side-sections");
+  await chosen.click();
+  await expect(chosen).toHaveAttribute("aria-current", "true");
+  if (small) await expect(chosen).toBeHidden();
 }
 
 export async function signOut(page: Page) {

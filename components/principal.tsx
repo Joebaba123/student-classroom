@@ -149,11 +149,6 @@ export async function SchoolDashboard({ me, school, search }: { me: Me; school: 
             </div>
             <button className="button">Search</button>
           </form></Part>
-          <Part of=""><nav className="panel jump" aria-label="Lists">
-            <a href="#teachers">Teachers</a>
-            <a href="#students">Students</a>
-            <a href="#classes">Classes</a>
-          </nav></Part>
           {admin && (
             <Part of="settings">
               <div className="panel">

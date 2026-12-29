@@ -67,7 +67,7 @@ test("choosing teacher doesn't get a student in, and old links lead to the schoo
   }
 });
 
-test("a class page shows one section at a time on a small screen, and keeps it", async ({ page, browser }) => {
+test("a class page shows one section at a time, and keeps it", async ({ page, browser }) => {
   await page.setViewportSize({ width: 360, height: 700 });
   await getTeacher(page, browser, "Ms. Reed Sampleton");
   await page.goto("/teacher/dashboard");
@@ -96,8 +96,12 @@ test("a class page shows one section at a time on a small screen, and keeps it",
   await expect(page.locator(".idcard")).toBeVisible();
   await page.goto("/teacher/dashboard");
   await page.getByRole("link", { name: "Fake Sections" }).click();
-  // A wide screen shows everything together.
+  // A wide screen has the sections in the sidebar instead of a menu.
   await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(page.getByRole("button", { name: "Menu" })).toBeHidden();
+  await section(page, "Groups");
+  await expect(students).toBeHidden();
+  await section(page, "Students");
   await expect(students).toBeVisible();
 });
 
