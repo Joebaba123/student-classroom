@@ -13,7 +13,7 @@ export function Approvals({ me, people }: { me: Me; people: Applicant[] }) {
     <>
       <h2>Approvals</h2>
       {people.length === 0 ? <p className="empty">Nobody is waiting.</p> : (
-        <p>Approve only if you know the person, the faces match, and the name on the ID is the account&apos;s name. The pictures are deleted when you decide.</p>
+        <p>Approve only if you know the person, the faces match, and the name on the ID is the account&apos;s name. When you decide, the pictures are deleted, except that an approved selfie goes on the person&apos;s own ID card.</p>
       )}
       <ul className="approvals" aria-label="Waiting for approval">
         {people.map((p) => (

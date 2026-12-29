@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
-import { decide, getPicture, listWaiting, REASONS, sendPictures } from "../lib/approvals";
+import { decide, getCardPhoto, getPicture, listWaiting, REASONS, sendPictures } from "../lib/approvals";
 import type { Db } from "../lib/db";
 import { listStaff, openDirectChat } from "../lib/messages";
 import { addSchool, createInvite, signUp, type School } from "../lib/schools";
@@ -51,6 +51,10 @@ test("a principal decides about their own teachers, and only the super admin abo
   await decide(db, oakHead, teacher, null);
   await decide(db, admin, head, null);
   expect(await createClass(db, teacher, "Real class", "")).toBeGreaterThan(0);
+  expect(await getCardPhoto(db, teacher)).toEqual(FACE);
+  expect(await getCardPhoto(db, oakHead)).toBeUndefined();
+  const [card] = await db.query<{ photo: Uint8Array }>("select photo from card_photos where student_id = $1", [teacher]);
+  expect(Buffer.from(card.photo).includes("made-up face")).toBe(false);
   expect(await db.query("select 1 from id_photos where student_id = any($1)", [[teacher, head]])).toEqual([]);
   await expect(decide(db, oakHead, teacher, REASONS[0])).rejects.toThrow("already decided");
 });
@@ -78,6 +82,7 @@ test("sent-back and forgotten pictures are deleted, and the person can send new 
   await decide(db, oakHead, teacher, REASONS[0]);
   const state = async () => (await db.query("select approval, review_note, (select count(*)::int from id_photos where student_id = s.id) as pictures from students s where id = $1", [teacher]))[0];
   expect(await state()).toEqual({ approval: "photos", review_note: REASONS[0], pictures: 0 });
+  expect(await getCardPhoto(db, teacher)).toBeUndefined();
   await sendPictures(db, teacher, ID, FACE);
   await db.query("update id_photos set sent_at = now() - interval '31 days' where student_id = $1", [teacher]);
   expect(await listWaiting(db, oakHead, oak.id)).toEqual([]);

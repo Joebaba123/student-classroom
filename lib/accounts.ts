@@ -34,6 +34,8 @@ export interface Me extends Student {
   /** New staff send pictures and wait before they can use the site. */
   approval: "photos" | "waiting" | "approved";
   review_note: string | null;
+  /** Whether their ID card has a picture. */
+  has_photo: boolean;
 }
 
 export const SESSION_DAYS = 14;
@@ -171,7 +173,7 @@ export async function createSession(db: Db, studentId: number): Promise<string> 
 export async function studentForToken(db: Db, token: string): Promise<Me | undefined> {
   const [student] = await db.query<Me>(
     `select s.id, s.student_no, s.name, s.role, s.school_id, c.name as school, c.slug as school_slug,
-       s.last_name, s.first_name, s.middle_initial, s.suffix, s.year_level, s.email, s.approval, s.review_note, p.short as program, p.slug as program_slug, p.level,
+       s.last_name, s.first_name, s.middle_initial, s.suffix, s.year_level, s.email, s.approval, s.review_note, exists (select 1 from card_photos f where f.student_id = s.id) as has_photo, p.short as program, p.slug as program_slug, p.level,
        coalesce(s.last_seen_at < now() - interval '30 seconds', true) as stale
      from sessions x join students s on s.id = x.student_id left join schools c on c.id = s.school_id
        left join programs p on p.id = s.program_id

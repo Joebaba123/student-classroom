@@ -54,4 +54,12 @@ test("a new teacher waits until their ID is checked", async ({ page: teacher, br
   expect((await admin.request.get(address)).status()).toBe(404);
   await teacher.goto("/teacher/dashboard");
   await expect(teacher.getByRole("heading", { name: "Classes I teach" })).toBeVisible();
+
+  // Their picture is now on their own ID card, and nobody else can open it.
+  await teacher.goto("/teacher/dashboard?view=id");
+  const photo = teacher.getByRole("region", { name: "Teacher ID" }).locator("img");
+  await expect.poll(() => photo.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(100);
+  await shot(teacher, "card");
+  for (const p of [student, admin]) for (const side of ["teacher", "student", "admin"])
+    expect((await p.request.get(`/api/card-photo?as=${side}`)).status()).toBe(404);
 });

@@ -23,15 +23,17 @@ function key(): Buffer {
   if (!secret) throw new Error("ID_PHOTO_KEY is not set.");
   return createHash("sha256").update(secret).digest();
 }
-const label = (id: number, which: Picture) => Buffer.from(`${id}:${which}`);
+/** "card" is the copy of an approved selfie that goes on the person's ID card. */
+type Sealed = Picture | "card";
+const label = (id: number, which: Sealed) => Buffer.from(`${id}:${which}`);
 
-function seal(picture: Buffer, id: number, which: Picture): Buffer {
+function seal(picture: Buffer, id: number, which: Sealed): Buffer {
   const iv = randomBytes(12);
   const cipher = createCipheriv("aes-256-gcm", key(), iv).setAAD(label(id, which));
   const body = Buffer.concat([cipher.update(picture), cipher.final()]);
   return Buffer.concat([iv, cipher.getAuthTag(), body]);
 }
-function unseal(sealed: Buffer, id: number, which: Picture): Buffer {
+function unseal(sealed: Buffer, id: number, which: Sealed): Buffer {
   const cipher = createDecipheriv("aes-256-gcm", key(), sealed.subarray(0, 12)).setAAD(label(id, which)).setAuthTag(sealed.subarray(12, 28));
   return Buffer.concat([cipher.update(sealed.subarray(28)), cipher.final()]);
 }
@@ -92,12 +94,25 @@ export async function getPicture(db: Db, reviewerId: number, id: number, which: 
   });
 }
 
-/** Lets someone in, or asks them for new pictures. Either way, the pictures are deleted. */
+export async function getCardPhoto(db: Db, id: number): Promise<Buffer | undefined> {
+  const [row] = await db.query<{ photo: Uint8Array }>("select photo from card_photos where student_id = $1", [id]);
+  return row && unseal(Buffer.from(row.photo), id, "card");
+}
+
+/**
+ * Lets someone in, or asks them for new pictures. Either way the pictures are deleted,
+ * except that an approved selfie moves to the person's ID card.
+ */
 export async function decide(db: Db, reviewerId: number, id: number, reason: string | null) {
   if (reason !== null && !REASONS.includes(reason)) throw new UserError("Choose a reason from the list.");
   return db.tx(async (q) => {
     const who = await applicant(q, reviewerId, id);
-    await q.query("delete from id_photos where student_id = $1", [id]);
+    const [sent] = await q.query<{ selfie: Uint8Array }>("delete from id_photos where student_id = $1 returning selfie", [id]);
+    if (reason === null) {
+      if (!sent) throw new UserError("Those pictures were deleted.");
+      const photo = seal(unseal(Buffer.from(sent.selfie), id, "selfie"), id, "card");
+      await q.query("insert into card_photos (student_id, photo) values ($1, $2) on conflict (student_id) do update set photo = excluded.photo", [id, photo]);
+    }
     await q.query("update students set approval = $2, review_note = $3 where id = $1", [id, reason === null ? "approved" : "photos", reason]);
     return who;
   });
