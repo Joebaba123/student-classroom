@@ -66,6 +66,26 @@ test("a new school: admin adds it, principal invites a teacher, a student finds 
   await expect(teacher.getByRole("heading", { name: "Find your school" })).toBeVisible();
 });
 
+test("the super admin makes codes beside each school", async ({ page: admin, browser }, info) => {
+  await getId(admin, "/admin", "Admin Sampleton", "LOCAL-SUPER-ADMIN");
+  await admin.goto("/admin/dashboard");
+  await section(admin, "Codes");
+  await admin.getByLabel("Search people or schools").fill("narra sample");
+  await admin.getByRole("button", { name: "Search" }).click();
+  const list = admin.getByRole("list", { name: "Codes by school" });
+  await expect(list.locator("> li")).toHaveCount(1);
+  await admin.goto("/admin/dashboard?view=codes");
+  const row = (school: string) => list.getByRole("listitem", { name: school, exact: true });
+  for (const role of ["teacher", "principal"]) {
+    await row("Narra Sample Academy").getByRole("button", { name: `Make a ${role} code for Narra Sample Academy` }).click();
+    await expect(row("Narra Sample Academy")).toContainText(`New ${role} code for Narra Sample Academy`);
+    const code = await row("Narra Sample Academy").getByTestId("new-code").innerText();
+    await expect(row("Sample High School").getByTestId("new-code")).toHaveCount(0);
+    if (process.env.SHOTS) await admin.screenshot({ path: `${process.env.SHOTS}/${info.project.name}-codes.png` });
+    await getId(await newPage(browser), `/s/narra-sample-academy/${role}`, `Fake ${role} ${info.project.name}`, code);
+  }
+});
+
 test("the super admin sees who is online, what happens, and what breaks", async ({ page: admin, browser }, info) => {
   const typed = `Papaya ${info.project.name}`;
   const name = shown(typed);

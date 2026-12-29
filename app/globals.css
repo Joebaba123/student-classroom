@@ -198,6 +198,12 @@ legend { padding: 0 0 4px; }
 .classcode { font-size: 1.7rem; font-weight: 700; letter-spacing: .05em; line-height: 1.3; font-variant-numeric: tabular-nums; border: 1px dashed var(--edge); background: var(--shade); padding: 8px 12px; width: 100%; text-align: center; }
 .newcode { display: grid; gap: 9px; justify-items: start; border-top: 1px solid var(--line); padding-top: 13px; }
 .newcode .classcode { font-size: 1.35rem; white-space: nowrap; }
+.code-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 14px; align-items: center; width: 100%; }
+.code-row .button { display: inline-flex; align-items: center; gap: 7px; }
+.code-row .made, .code-row .error { grid-column: 1 / -1; }
+.code-row .made:empty { display: none; }
+.code-row .newcode { border: 0; padding: 4px 0 8px; max-width: 420px; }
+.icon { width: 19px; height: 19px; flex: none; }
 .codes li { display: flex; flex-wrap: wrap; gap: 2px 12px; align-items: baseline; padding: 8px 0; border-top: 1px solid var(--line); }
 .codes li > .note { flex: 1 1 100%; }
 .codes .code { flex: 1; }
@@ -317,6 +323,7 @@ details.panel .field-form { margin-top: 12px; }
   .chat > :not(.chat-list) { margin-inline: 16px; }
   .chat > .pins, .chat-list { padding-inline: 16px; }
   .msg { max-width: 90%; }
+  .code-row { grid-template-columns: minmax(0, 1fr); }
   .card { grid-template-columns: minmax(0, 1fr); }
   .card > .card-foot { grid-row: auto; }
 }

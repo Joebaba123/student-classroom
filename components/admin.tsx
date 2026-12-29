@@ -24,6 +24,7 @@ function ago(at: Date): string {
 export async function AdminDashboard({ me, search }: { me: Me; search: string }) {
   const { online, schools, people, activity, warnings, problems } = await watch(await getDb(), me.id, search);
   const sum = (key: "students" | "teachers") => schools.reduce((n, s) => n + s[key], 0);
+  const found = schools.filter((s) => s.name.toLowerCase().includes(search.trim().toLowerCase()));
   const wrong = warnings.length + problems.length;
   return (
     <Shell sections={HOME.admin}>
@@ -79,8 +80,9 @@ export async function AdminDashboard({ me, search }: { me: Me; search: string })
 
           <Part of="schools">
           <h2 id="schools">Schools</h2>
+          {found.length === 0 && <p className="empty">{search ? "No school matches your search." : "Add a school first."}</p>}
           <ul className="rows" aria-label="Schools">
-            {schools.map((s) => (
+            {found.map((s) => (
               <li key={s.id} aria-label={s.name}>
                 <div>
                   <h3>{s.name}</h3>
@@ -111,18 +113,19 @@ export async function AdminDashboard({ me, search }: { me: Me; search: string })
           </Part>
         </section>
         <aside>
-          {schools.length > 0 && (
-            <Part of="codes"><div className="panel codebox">
-              <h2>Make a code</h2>
-              <p className="note">Choose a school, then press a button. Each code gets one person an ID.</p>
-              <CodeMaker roles={["principal", "teacher"]} schools={schools.map(({ id, name }) => ({ id, name }))} />
-            </div></Part>
-          )}
+          <Part of="codes">
+            <h2>Codes</h2>
+            <p className="note">Press a button beside a school. Each code works once, for one person at that school. Open a school to see or cancel its unused codes.</p>
+            {found.length === 0 && <p className="empty">{search ? "No school matches your search." : "Add a school first."}</p>}
+            <ul className="rows" aria-label="Codes by school">
+              {found.map((s) => <li key={s.id} aria-label={s.name}><CodeMaker roles={["teacher", "principal"]} school={s.id} of={s.name} /></li>)}
+            </ul>
+          </Part>
           <Part of="add-school"><div className="panel">
             <FieldForm action={superviseAction} name="typed" label="New school's name" submit="Add school" hidden={{ change: "add-school" }}
               hint="Then open the school to choose its courses." inputProps={{ maxLength: 80 }} />
           </div></Part>
-          <Part of="schools people" top><form className="panel field-form" action="/admin/dashboard" role="search">
+          <Part of="schools people codes" top><form className="panel field-form" action="/admin/dashboard" role="search">
             <KeepSection />
             <div className="field">
               <label htmlFor="q">Search people or schools</label>
