@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { adminAt, fillStudent, getId, makeCode, newPage, shown, signUp } from "./people";
+import { adminAt, fillStudent, getId, makeCode, newPage, shown, signUp, section } from "./people";
 
 test("a new school: admin adds it, principal invites a teacher, a student finds it", async ({ page: admin, browser }, info) => {
   const name = `Fake Narra School ${info.project.name}`;
@@ -8,9 +8,12 @@ test("a new school: admin adds it, principal invites a teacher, a student finds 
   await expect(admin.getByText("That isn't the super admin code")).toBeVisible();
   await getId(admin, "/admin", "Admin Sampleton", "LOCAL-SUPER-ADMIN");
   await admin.goto("/admin/dashboard");
+  await section(admin, "Add school");
   await admin.getByLabel("New school's name").fill(name);
   await admin.getByRole("button", { name: "Add school" }).click();
   await admin.getByRole("list", { name: "Schools" }).getByRole("listitem", { name }).getByRole("link", { name: "Open" }).click();
+  await expect(admin).toHaveURL(/school=\d+/); // The list of schools has a Codes section too.
+  await section(admin, "Codes");
   const principalCode = await admin.getByRole("list", { name: "Unused principal codes" }).locator(".code").innerText();
 
   const principal = await newPage(browser);
@@ -20,6 +23,7 @@ test("a new school: admin adds it, principal invites a teacher, a student finds 
   await expect(principal.getByText("General Mathematics")).toHaveCount(0); // Another school's class.
   const teacherCode = await makeCode(principal, "teacher");
 
+  await section(principal, "Courses");
   await principal.getByLabel("GAS").check();
   await principal.getByRole("button", { name: "Save courses" }).click();
   await expect(principal.getByText("Courses and strands (1)")).toBeVisible();
@@ -44,15 +48,18 @@ test("a new school: admin adds it, principal invites a teacher, a student finds 
   await student.getByLabel("Password").fill("made-up-pass");
   await student.getByRole("button", { name: "Get my ID" }).click();
   await student.getByRole("link", { name: "Go to my dashboard" }).click();
+  await section(student, "Join a class");
   await student.getByLabel("Class code").fill("MATH-7K2");
   await student.getByRole("button", { name: "Join class" }).click();
   await expect(student.getByText("No class at your school uses that code")).toBeVisible();
 
   await principal.reload();
+  await section(principal, "Students");
   await expect(principal.getByRole("listitem", { name: "Sampleton, Kiwi" })).toBeVisible();
   await expect(principal.getByRole("listitem", { name: "Copycat" })).toHaveCount(0);
   await principal.goto("/principal/dashboard?school=1"); // Ignored: a principal only has their own school.
   await expect(principal.getByText("General Mathematics")).toHaveCount(0);
+  await section(principal, "Teachers");
   await principal.getByRole("button", { name: "Delete teacher" }).click();
   await expect(principal.getByRole("listitem", { name: "Mr. Bogus" })).toHaveCount(0);
   await teacher.goto("/teacher/dashboard");
@@ -70,13 +77,18 @@ test("the super admin sees who is online, what happens, and what breaks", async 
 
   await admin.goto("/admin/dashboard?q=" + encodeURIComponent(name));
   const row = admin.getByRole("list", { name: "People" }).getByRole("listitem", { name });
+  await section(admin, "People");
   await expect(row).toContainText("Online");
+  await section(admin, "Activity");
   await expect(admin.getByRole("list", { name: "Activity" }).getByText(name)).toHaveCount(1);
   const problem = admin.getByRole("list", { name: "Problems" }).getByRole("listitem").filter({ hasText: `Made-up failure ${info.project.name}` });
   // These arrive on their own: the page refreshes itself.
+  await section(admin, "Problems");
   await expect(problem).toContainText(`Last person: ${name}`, { timeout: 15_000 });
   await student.getByRole("button", { name: "Sign out" }).click();
+  await section(admin, "People");
   await expect(row).toContainText("Offline", { timeout: 15_000 });
+  await section(admin, "Problems");
   await problem.getByRole("button", { name: "Mark as fixed" }).click();
   await expect(problem).toHaveCount(0);
   await admin.goto("/");

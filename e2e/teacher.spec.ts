@@ -1,11 +1,12 @@
 import { expect, test } from "@playwright/test";
-import { adminAt, getId, getTeacher, makeCode, newPage, SAMPLE } from "./people";
+import { adminAt, getId, getTeacher, makeCode, newPage, SAMPLE, section } from "./people";
 
 test("a teacher shares a code, sees the student, messages them, and removes them", async ({ page, browser }) => {
   page.on("dialog", (d) => d.accept());
   await getTeacher(page, browser, "Ms. Fern Sampleton");
   await expect(page.getByTestId("student-no")).toHaveText(/^TC-\w{6}$/);
   await page.getByRole("link", { name: "Go to my dashboard" }).click();
+  await section(page, "New class");
   await page.getByLabel("New class name").fill("Fake Botany");
   await page.getByRole("button", { name: "Create class" }).click();
   await expect(page.getByText("Nobody has joined yet")).toBeVisible();
@@ -14,6 +15,7 @@ test("a teacher shares a code, sees the student, messages them, and removes them
   const student = await newPage(browser);
   await getId(student, `${SAMPLE}/student`, "Clover Mocksworth");
   await student.getByRole("link", { name: "Go to my dashboard" }).click();
+  await section(student, "Join a class");
   await student.getByLabel("Class code").fill(code);
   await student.getByRole("button", { name: "Join class" }).click();
   await expect(student.getByRole("button", { name: "Message teacher" })).toBeVisible();
@@ -33,6 +35,7 @@ test("a teacher shares a code, sees the student, messages them, and removes them
   await expect(page.getByRole("button", { name: "Allow to rejoin" })).toBeVisible();
   await student.goto("/student/dashboard");
   await expect(student.getByText("No classes yet")).toBeVisible();
+  await section(student, "Join a class");
   await student.getByLabel("Class code").fill(code);
   await student.getByRole("button", { name: "Join class" }).click();
   await expect(student.getByText("Your teacher removed you")).toBeVisible();
@@ -64,10 +67,38 @@ test("choosing teacher doesn't get a student in, and old links lead to the schoo
   }
 });
 
+test("a class page shows one section at a time on a small screen, and keeps it", async ({ page, browser }) => {
+  await page.setViewportSize({ width: 360, height: 700 });
+  await getTeacher(page, browser, "Ms. Reed Sampleton");
+  await page.goto("/teacher/dashboard");
+  await section(page, "New class");
+  await page.getByLabel("New class name").fill("Fake Sections");
+  await page.getByRole("button", { name: "Create class" }).click();
+  const students = page.getByRole("heading", { name: "Students (0)" });
+  await expect(students).toBeVisible();
+  await expect(page.getByLabel("New group name")).toBeHidden();
+  await section(page, "New group");
+  await expect(students).toBeHidden();
+  await page.getByLabel("New group name").fill("Team Reed");
+  await page.getByRole("button", { name: "Create group" }).click();
+  // Goes to the list it was added to.
+  await expect(page.getByRole("listitem", { name: "Team Reed" })).toBeVisible();
+  await page.getByRole("button", { name: "View chat" }).click();
+  await expect(page).toHaveURL(/messages/);
+  await page.goBack();
+  await expect(page.getByRole("listitem", { name: "Team Reed" })).toBeVisible();
+  await expect(students).toBeHidden();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  // A wide screen shows everything together.
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(students).toBeVisible();
+});
+
 test("a teacher makes and deletes groups", async ({ page, browser }) => {
   page.on("dialog", (d) => d.accept());
   await getTeacher(page, browser, "Mr. Moss Placeholder");
   await page.getByRole("link", { name: "Go to my dashboard" }).click();
+  await section(page, "New class");
   await page.getByLabel("New class name").fill("Fake Geology");
   await page.getByRole("button", { name: "Create class" }).click();
   const code = await page.getByTestId("class-code").innerText();
@@ -75,8 +106,10 @@ test("a teacher makes and deletes groups", async ({ page, browser }) => {
   const student = await newPage(browser);
   await getId(student, `${SAMPLE}/student`, "Pebble Testerly");
   await student.getByRole("link", { name: "Go to my dashboard" }).click();
+  await section(student, "Join a class");
   await student.getByLabel("Class code").fill(code);
   await student.getByRole("button", { name: "Join class" }).click();
+  await section(student, "New group");
   await student.getByLabel("New group name").fill("Team Bato");
   await student.getByRole("button", { name: "Create group" }).click();
   await student.getByRole("button", { name: "Group chat" }).click();
@@ -86,14 +119,19 @@ test("a teacher makes and deletes groups", async ({ page, browser }) => {
 
   await page.reload();
   const group = page.getByRole("listitem", { name: "Team Bato" });
+  await section(page, "Groups");
   await expect(group).toContainText("1 of 5 places taken · 1 message");
+  await section(page, "New group");
   await page.getByLabel("New group name").fill("Project Group");
   await page.getByLabel("Most students").fill("3");
   await page.getByRole("button", { name: "Create group" }).click();
   const project = page.getByRole("listitem", { name: "Project Group" });
   await expect(project).toContainText("0 of 3 places taken");
+  await section(page, "Students");
   await page.getByLabel("Group for Testerly, Pebble").selectOption("Project Group");
+  await section(page, "Groups");
   await expect(project).toContainText("Testerly, Pebble");
+  await section(page, "Groups");
   await group.getByRole("button", { name: "Delete group" }).click();
   await expect(group).toHaveCount(0);
   await student.goto("/student/dashboard");
@@ -108,11 +146,13 @@ test("one browser holds a super admin, a principal, a teacher and a student in s
   await expect(teacher.getByRole("link", { name: "Get a teacher ID" })).toBeVisible();
   await getId(teacher, `${SAMPLE}/teacher`, "Ms. Tab Sampleton", code);
   await teacher.getByRole("link", { name: "Go to my dashboard" }).click();
+  await section(teacher, "New class");
   await teacher.getByLabel("New class name").fill("Fake Tabs");
   await teacher.getByRole("button", { name: "Create class" }).click();
   const student = await context.newPage();
   await getId(student, `${SAMPLE}/student`, "Tabby Mocksworth");
   await student.getByRole("link", { name: "Go to my dashboard" }).click();
+  await section(student, "Join a class");
   await student.getByLabel("Class code").fill(await teacher.getByTestId("class-code").innerText());
   await student.getByRole("button", { name: "Join class" }).click();
   await student.getByRole("button", { name: "Message teacher" }).click();
@@ -136,6 +176,7 @@ test("one browser holds a super admin, a principal, a teacher and a student in s
   await principal.getByRole("link", { name: "Go to my dashboard" }).click();
   await expect(principal.getByRole("heading", { name: "Whole school" })).toBeVisible();
   await admin.reload();
+  await section(admin, "Codes");
   await expect(admin.getByRole("button", { name: "Make a principal code" })).toBeVisible();
 
   // An entrance goes straight in, and signing out of one side leaves the others.

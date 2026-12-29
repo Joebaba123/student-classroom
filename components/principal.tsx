@@ -9,6 +9,7 @@ import { ButtonForm, FieldForm } from "./forms";
 import { CopyButton } from "./live";
 import { ProgramsForm } from "./programs-form";
 import { IdCard } from "./idcard";
+import { KeepSection, Part, Sections } from "./sections";
 import { Shell } from "./shell";
 import Link from "next/link";
 
@@ -81,17 +82,29 @@ export async function SchoolDashboard({ me, school, search }: { me: Me; school: 
     shown === LIST_LIMIT && <p className="note">Showing the first {LIST_LIMIT}. Search to find others.</p>;
   return (
     <Shell>
-      <div className="dash">
+      <Sections items={[
+        ...(admin ? [{ id: "principals", label: "Principals" }] : []),
+        { id: "teachers", label: "Teachers" }, { id: "students", label: "Students" }, { id: "classes", label: "Classes" },
+        { id: "codes", label: "Codes" }, { id: "courses", label: "Courses" },
+        admin ? { id: "settings", label: "Settings" } : { id: "id", label: "My ID" },
+      ]}>
         <section>
+          <div className="heading">
           {admin && <p><Link href="/admin/dashboard">Back to all schools</Link></p>}
           <h1>{admin ? school.name : "Whole school"}</h1>
-          {admin && <><h2>Principals</h2>{principals.length ? <People people={principals} kind="principal" message={false} /> : none}</>}
+          </div>
+          {admin && <Part of="principals"><h2>Principals</h2>{principals.length ? <People people={principals} kind="principal" message={false} /> : none}</Part>}
+          <Part of="teachers">
           <h2 id="teachers">Teachers ({totals.teachers})</h2>
           {teachers.length ? <People people={teachers} kind="teacher" message={!admin} /> : none}
           {more(teachers.length)}
+          </Part>
+          <Part of="students">
           <h2 id="students">Students ({totals.students})</h2>
           {students.length ? <People people={students} kind="student" message={!admin} /> : none}
           {more(students.length)}
+          </Part>
+          <Part of="classes">
           <h2 id="classes">Classes ({totals.classes})</h2>
           {classes.length === 0 && none}
           <ul className="rows">
@@ -115,31 +128,35 @@ export async function SchoolDashboard({ me, school, search }: { me: Me; school: 
             ))}
           </ul>
           {more(classes.length)}
+          </Part>
         </section>
         <aside>
-          {!admin && <IdCard school={me.school} name={me.name} no={me.student_no} role="principal" />}
-          {admin && <Codes me={me} school={school} role="principal" />}
-          <Codes me={me} school={school} role="teacher" />
-          <details className="panel" open={offered.length === 0}>
+          {!admin && <Part of="id"><IdCard school={me.school} name={me.name} no={me.student_no} role="principal" /></Part>}
+          <Part of="codes">
+            {admin && <Codes me={me} school={school} role="principal" />}
+            <Codes me={me} school={school} role="teacher" />
+          </Part>
+          <Part of="courses" expand><details className="panel" open={offered.length === 0}>
             <summary>Courses and strands ({offered.length})</summary>
             <p className="note">Students find this school under each one you tick.{offered.length === 0 && " Until then, it is only in the list of all schools."}</p>
             <ProgramsForm school={school.id} programs={programs} offered={offered.map((p) => p.id)} />
-          </details>
-          <form className="panel field-form" action={`/${me.role}/dashboard`} role="search">
+          </details></Part>
+          <Part of="principals teachers students classes" top><form className="panel field-form" action={`/${me.role}/dashboard`} role="search">
+            <KeepSection />
             {admin && <input type="hidden" name="school" value={school.id} />}
             <div className="field">
               <label htmlFor="q">Search names, IDs or codes</label>
               <input id="q" name="q" type="search" defaultValue={search} maxLength={60} />
             </div>
             <button className="button">Search</button>
-          </form>
-          <nav className="panel jump" aria-label="Lists">
+          </form></Part>
+          <Part of=""><nav className="panel jump" aria-label="Lists">
             <a href="#teachers">Teachers</a>
             <a href="#students">Students</a>
             <a href="#classes">Classes</a>
-          </nav>
+          </nav></Part>
           {admin && (
-            <>
+            <Part of="settings">
               <div className="panel">
                 <FieldForm action={superviseAction} name="typed" label="New name for this school" submit="Rename school"
                   hint="Its link stays the same." hidden={{ change: "rename-school", id: school.id }} inputProps={{ maxLength: 80 }} />
@@ -150,10 +167,10 @@ export async function SchoolDashboard({ me, school, search }: { me: Me; school: 
                   hint="Everyone in it, their classes and their messages are deleted. This can't be undone."
                   hidden={{ change: "delete-school", id: school.id }} inputProps={{ maxLength: 80 }} />
               </details>
-            </>
+            </Part>
           )}
         </aside>
-      </div>
+      </Sections>
     </Shell>
   );
 }

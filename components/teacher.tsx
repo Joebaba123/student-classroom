@@ -6,6 +6,7 @@ import { getDb } from "@/lib/db";
 import { getTaught, listTaught } from "@/lib/teaching";
 import { ButtonForm, FieldForm, PickForm } from "./forms";
 import { IdCard } from "./idcard";
+import { Part, Sections, ShowAdded } from "./sections";
 import { Shell } from "./shell";
 
 const count = (n: number, thing: string) => `${n} ${thing}${n === 1 ? "" : "s"}`;
@@ -14,8 +15,8 @@ export async function TeacherDashboard({ me }: { me: Me }) {
   const classes = await listTaught(await getDb(), me.id);
   return (
     <Shell>
-      <div className="dash">
-        <section>
+      <Sections items={[{ id: "classes", label: "My classes" }, { id: "new-class", label: "New class" }, { id: "id", label: "My ID" }]}>
+        <section><Part of="classes">
           <h1>Classes I teach</h1>
           {classes.length === 0 ? (
             <p className="empty">No classes yet. Create one to get a code for your students.</p>
@@ -32,16 +33,16 @@ export async function TeacherDashboard({ me }: { me: Me }) {
               ))}
             </ul>
           )}
-        </section>
+        </Part></section>
         <aside>
-          <IdCard school={me.school} name={me.name} no={me.student_no} role="teacher" />
-          <div className="panel">
+          <Part of="id"><IdCard school={me.school} name={me.name} no={me.student_no} role="teacher" /></Part>
+          <Part of={classes.length ? "new-class" : "classes new-class"}><div className="panel">
             <FieldForm action={createClassAction} name="name" label="New class name" submit="Create class"
               hint="You'll get a code to share." inputProps={{ maxLength: 60 }}
               extra={{ name: "schedule", label: "Schedule (optional)", placeholder: "e.g. Mon & Wed, 8:00 AM", maxLength: 60 }} />
-          </div>
+          </div></Part>
         </aside>
-      </div>
+      </Sections>
     </Shell>
   );
 }
@@ -58,8 +59,13 @@ export async function TeacherClass({ me, id }: { me: Me; id: number }) {
         </div>
         <ButtonForm action={openChatAction} hidden={{ kind: "class", id: cls.id }} className="button">Open class chat</ButtonForm>
       </div>
-      <div className="dash">
+      <Sections items={[
+        { id: "students", label: "Students" }, { id: "groups", label: "Groups" },
+        { id: "new-group", label: "New group" }, { id: "code", label: "Code" },
+      ]}>
+        <ShowAdded count={cls.groups.length} from="new-group" to="groups" />
         <section>
+          <Part of="students">
           <h2>Students ({cls.roster.length})</h2>
           {cls.roster.length === 0 && <p className="empty">Nobody has joined yet. Share the class code with your students.</p>}
           <ul className="rows">
@@ -88,6 +94,8 @@ export async function TeacherClass({ me, id }: { me: Me; id: number }) {
               </li>
             ))}
           </ul>
+          </Part>
+          <Part of="groups">
           <h2>Groups</h2>
           {cls.groups.length === 0 && <p className="empty">No groups yet. Create one here, or let students make their own.</p>}
           <ul className="rows">
@@ -109,14 +117,15 @@ export async function TeacherClass({ me, id }: { me: Me; id: number }) {
               </li>
             ))}
           </ul>
-          <div className="panel">
+          </Part>
+          <Part of={cls.groups.length ? "new-group" : "groups new-group"}><div className="panel">
             <FieldForm action={createClassGroupAction} name="name" label="New group name" submit="Create group"
               hint="Students can join it themselves, or you can place them from the student list."
               hidden={{ class_id: cls.id }} inputProps={{ maxLength: 40 }}
               extra={{ name: "size", label: "Most students (2 to 50)", placeholder: "5", maxLength: 2 }} />
-          </div>
+          </div></Part>
           {cls.removed.length > 0 && (
-            <>
+            <Part of="students">
               <h2>Removed</h2>
               <ul className="rows">
                 {cls.removed.map((s) => (
@@ -131,11 +140,11 @@ export async function TeacherClass({ me, id }: { me: Me; id: number }) {
                   </li>
                 ))}
               </ul>
-            </>
+            </Part>
           )}
         </section>
         <aside>
-          <div className="panel codebox">
+          <Part of={cls.roster.length ? "code" : "students code"}><div className="panel codebox">
             <h2>Class code</h2>
             <p className="classcode" data-testid="class-code">{cls.code}</p>
             <p className="note">Students enter this on their dashboard to join.</p>
@@ -143,8 +152,8 @@ export async function TeacherClass({ me, id }: { me: Me; id: number }) {
               confirm="Change the class code? The old one stops working. Students already in the class stay.">
               Change code
             </ButtonForm>
-          </div>
-          <div className="panel codebox">
+          </div></Part>
+          <Part of="code"><div className="panel codebox">
             <h2>Class chat</h2>
             <p className="note">{count(cls.messages, "message")}</p>
             {cls.messages > 0 && (
@@ -154,9 +163,9 @@ export async function TeacherClass({ me, id }: { me: Me; id: number }) {
                 Delete class chat
               </ButtonForm>
             )}
-          </div>
+          </div></Part>
         </aside>
-      </div>
+      </Sections>
     </Shell>
   );
 }

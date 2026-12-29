@@ -3,6 +3,15 @@ import { expect, type Browser, type Page } from "@playwright/test";
 export const SAMPLE = "/s/sample-high-school";
 export const newPage = async (browser: Browser) => (await browser.newContext()).newPage();
 
+/** On a small screen, opens one part of the page. A wide screen shows them all, so there is nothing to press. */
+export async function section(page: Page, name: string) {
+  const link = page.locator(".sections a").filter({ hasText: new RegExp(`^${name}( \\(\\d+\\))?$`) });
+  await link.waitFor({ state: "attached" });
+  if (!(await link.isVisible())) return;
+  await link.click();
+  await expect(link).toHaveAttribute("aria-current", "true");
+}
+
 /** How the site shows a student's name: "Kiwi Sampleton" becomes "Sampleton, Kiwi". */
 export const shown = (name: string) => name.replace(/^(.*) (\S+)$/, "$2, $1");
 
@@ -44,6 +53,7 @@ export async function adminAt(page: Page, school: string) {
 }
 
 export async function makeCode(page: Page, role: "teacher" | "principal"): Promise<string> {
+  await section(page, "Codes");
   await page.getByRole("button", { name: `Make a ${role} code` }).click();
   const code = await page.getByText(`New ${role} code for`).locator("..").getByTestId("new-code").innerText();
   await expect(page.getByRole("list", { name: `Unused ${role} codes` })).toContainText(code);

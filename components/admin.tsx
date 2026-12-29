@@ -7,6 +7,7 @@ import { ACTIVITY_LIMIT, PEOPLE_LIMIT, watch } from "@/lib/watching";
 import { CodeMaker } from "./codes";
 import { ButtonForm, FieldForm } from "./forms";
 import { AutoRefresh, CopyButton } from "./live";
+import { KeepSection, Part, Sections, ShowAdded } from "./sections";
 import { Shell } from "./shell";
 
 const count = (n: number, thing: string) => `${n} ${thing}${n === 1 ? "" : "s"}`;
@@ -34,8 +35,13 @@ export async function AdminDashboard({ me, search }: { me: Me; search: string })
         <div><dt>Teachers</dt><dd>{sum("teachers")}</dd></div>
         <div className={wrong ? "bad" : undefined}><dt>Problems</dt><dd>{wrong}</dd></div>
       </dl>
-      <div className="dash">
+      <Sections items={[
+        { id: "schools", label: "Schools" }, { id: "people", label: "People" }, { id: "problems", label: wrong ? `Problems (${wrong})` : "Problems" },
+        { id: "codes", label: "Codes" }, { id: "add-school", label: "Add school" }, { id: "activity", label: "Activity" },
+      ]}>
+        <ShowAdded count={schools.length} from="add-school" to="schools" />
         <section>
+          <Part of="problems">
           <h2 id="problems">Problems</h2>
           {wrong === 0 && <p className="empty">Nothing is going wrong right now.</p>}
           <ul className="rows" aria-label="Problems">
@@ -71,7 +77,9 @@ export async function AdminDashboard({ me, search }: { me: Me; search: string })
               </li>
             ))}
           </ul>
+          </Part>
 
+          <Part of="schools">
           <h2 id="schools">Schools</h2>
           <ul className="rows" aria-label="Schools">
             {schools.map((s) => (
@@ -85,7 +93,9 @@ export async function AdminDashboard({ me, search }: { me: Me; search: string })
               </li>
             ))}
           </ul>
+          </Part>
 
+          <Part of="people">
           <h2 id="people">People</h2>
           {people.length === 0 && <p className="empty">Nobody matches your search.</p>}
           <ul className="rows" aria-label="People">
@@ -100,27 +110,29 @@ export async function AdminDashboard({ me, search }: { me: Me; search: string })
             ))}
           </ul>
           {people.length === PEOPLE_LIMIT && <p className="note">Showing the first {PEOPLE_LIMIT}. Search to find others.</p>}
+          </Part>
         </section>
         <aside>
           {schools.length > 0 && (
-            <div className="panel codebox">
+            <Part of="codes"><div className="panel codebox">
               <h2>Make a code</h2>
               <p className="note">Choose a school, then press a button. Each code gets one person an ID.</p>
               <CodeMaker roles={["principal", "teacher"]} schools={schools.map(({ id, name }) => ({ id, name }))} />
-            </div>
+            </div></Part>
           )}
-          <div className="panel">
+          <Part of="add-school"><div className="panel">
             <FieldForm action={superviseAction} name="typed" label="New school's name" submit="Add school" hidden={{ change: "add-school" }}
               hint="Then open the school to choose its courses." inputProps={{ maxLength: 80 }} />
-          </div>
-          <form className="panel field-form" action="/admin/dashboard" role="search">
+          </div></Part>
+          <Part of="schools people" top><form className="panel field-form" action="/admin/dashboard" role="search">
+            <KeepSection />
             <div className="field">
               <label htmlFor="q">Search people or schools</label>
               <input id="q" name="q" type="search" defaultValue={search} maxLength={60} />
             </div>
             <button className="button">Search</button>
-          </form>
-          <section className="panel">
+          </form></Part>
+          <Part of="activity"><section className="panel">
             <h2 id="activity">What&apos;s happening</h2>
             {activity.length === 0 && <p className="empty">Nothing yet.</p>}
             <ol className="feed" aria-label="Activity">
@@ -132,9 +144,9 @@ export async function AdminDashboard({ me, search }: { me: Me; search: string })
               ))}
             </ol>
             {activity.length === ACTIVITY_LIMIT && <p className="note">The latest {ACTIVITY_LIMIT}. Message text is never shown.</p>}
-          </section>
+          </section></Part>
         </aside>
-      </div>
+      </Sections>
     </Shell>
   );
 }
