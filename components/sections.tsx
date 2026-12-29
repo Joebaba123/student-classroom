@@ -25,32 +25,35 @@ function useSection(items: Section[]) {
   return { open: chosen ? wanted! : items[0].id, chosen, address, go };
 }
 
-/** A page in parts. A wide screen shows them all in two columns, and a small one shows the part chosen in the menu. */
+/** A page in parts. It shows the one chosen in the sidebar, or in the menu on a small screen. */
 export function Sections({ items, children }: { items: Section[]; children: ReactNode }) {
   return <Open value={useSection(items)}><div className="dash">{children}</div></Open>;
 }
 
-/** The menu beside the school's name on a small screen. `children` go at its end. */
-export function Menu({ side, items, children }: { side: Role; items?: Section[]; children: ReactNode }) {
+/** Links to a page's sections. A page without its own gets its dashboard's. */
+export function SectionLinks({ side, items, onChoose }: { side: Role; items?: Section[]; onChoose?: () => void }) {
   const { open, address, go } = useSection(items ?? HOME[side]);
-  const list = useRef<HTMLDivElement>(null);
   const onClick = (e: MouseEvent, id: string) => {
     if (e.ctrlKey || e.metaKey || e.shiftKey) return;
-    list.current?.hidePopover();
+    onChoose?.();
     if (!items) return;
     e.preventDefault();
     go(id);
   };
+  return (items ?? HOME[side]).map((i) => (
+    <Link key={i.id} href={items ? address(i.id) : `/${side}/dashboard?view=${i.id}`} prefetch={false}
+      aria-current={items && i.id === open ? "true" : undefined} onClick={(e) => onClick(e, i.id)}>{i.label}</Link>
+  ));
+}
+
+/** The menu beside the school's name on a small screen. `children` go at its end. */
+export function Menu({ side, items, children }: { side: Role; items?: Section[]; children: ReactNode }) {
+  const list = useRef<HTMLDivElement>(null);
   return (
     <div className="menu">
       <button type="button" className="menu-button" popoverTarget="menu">Menu</button>
       <div id="menu" className="menu-list" popover="auto" ref={list}>
-        <nav aria-label="Sections">
-          {(items ?? HOME[side]).map((i) => (
-            <Link key={i.id} href={items ? address(i.id) : `/${side}/dashboard?view=${i.id}`} prefetch={false}
-              aria-current={items && i.id === open ? "true" : undefined} onClick={(e) => onClick(e, i.id)}>{i.label}</Link>
-          ))}
-        </nav>
+        <nav aria-label="Sections"><SectionLinks side={side} items={items} onChoose={() => list.current?.hidePopover()} /></nav>
         {children}
       </div>
     </div>

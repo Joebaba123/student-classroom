@@ -10,7 +10,7 @@ import { requireStudent } from "@/lib/session";
 import { Presence } from "./live";
 import { NavLink } from "./nav";
 import { MessagesLink } from "./notifications";
-import { Menu } from "./sections";
+import { Menu, SectionLinks } from "./sections";
 
 /** The site's crest: a shield with an open book. */
 export function Crest() {
@@ -38,7 +38,7 @@ export function Site({ children }: { children: ReactNode }) {
   );
 }
 
-/** The frame around signed-in pages. `sections` go in the phone menu. `wide` uses the whole width, for the messenger. */
+/** The frame around signed-in pages. `sections` go in the sidebar, and in the menu on a phone. `wide` uses the whole width, for the messenger. */
 export async function Shell({ children, wide, sections }: { children: ReactNode; wide?: boolean; sections?: Section[] }) {
   const me = await requireStudent();
   // The super admin's page must open even when the messages are what is broken.
@@ -60,10 +60,11 @@ export async function Shell({ children, wide, sections }: { children: ReactNode;
           <NavLink href={`/${me.role}/dashboard`} also={`/${me.role}/classes`}>
             {me.role === "admin" ? "All schools" : me.role === "principal" ? "My school" : "Classes"}
           </NavLink>
+          <div className="side-sections"><SectionLinks side={me.role} items={sections} /></div>
           {unread && (
             <>
               <MessagesLink side={me.role} initial={unread} />
-              <NavLink href={`/${me.role}/contact`}>{me.role === "principal" ? "Teachers" : "Contact staff"}</NavLink>
+              <NavLink href={`/${me.role}/contact`}>{me.role === "principal" ? "Contact teachers" : "Contact staff"}</NavLink>
             </>
           )}
           {me.role === "student" && <NavLink href="/student/details">My details</NavLink>}
