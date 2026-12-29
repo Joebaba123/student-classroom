@@ -50,7 +50,7 @@ export const sendCode = (to: string, code: string, purpose: keyof typeof WHY) =>
 
 export const sendDecision = (to: string, reason: string | null) =>
   reason === null
-    ? send(to, "Your Student Classroom account is approved", "Your ID was checked and you're approved. Sign in to start.\n\nYour pictures were deleted.")
+    ? send(to, "Your Student Classroom account is approved", "Your ID was checked and you're approved. Sign in to start.\n\nThe picture of your valid ID was deleted. The picture of you is now on your ID card, under My ID.")
     : send(to, "Please send new pictures to Student Classroom", `Your pictures were sent back: ${reason}.\n\nSign in to send new ones. The old ones were deleted.`);
 
 export const sendEmailChanged = (to: string) =>

@@ -26,15 +26,20 @@ function Barcode({ text }: { text: string }) {
   return <svg className="barcode" viewBox={`0 0 ${Math.max(x, 1)} 30`} preserveAspectRatio="none" aria-hidden="true" shapeRendering="crispEdges"><path d={path} /></svg>;
 }
 
-/** `about` is what they study. An empty `name` shows a blank card. */
-export function IdCard({ name, no, role = "student", about, school }: { name?: string; no: string; role?: Role; about?: string; school?: string | null }) {
+/** `about` is what they study. `photo` shows the signed-in person's own picture in place of their initials. An empty `name` shows a blank card. */
+export function IdCard({ name, no, role = "student", about, school, photo }: { name?: string; no: string; role?: Role; about?: string; school?: string | null; photo?: boolean }) {
   const { noun } = ENTRANCES[role];
   const label = `${noun[0].toUpperCase()}${noun.slice(1)} ID`;
   return (
     <section className="idcard" aria-label={label}>
       <header><strong>{school ?? "Student Classroom"}</strong><span>{label}</span></header>
       <div className="idcard-body">
-        <span className="idcard-photo" aria-hidden="true">{name ? initials(name) : ""}</span>
+        <span className="idcard-photo" aria-hidden="true">
+          {name ? initials(name) : ""}
+          {/* Private and never cached, so not for the image optimizer. If it can't load, the initials show. */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          {photo && <img src={`/api/card-photo?as=${role}`} alt="" />}
+        </span>
         <div>
           <p className="idcard-name">{name ?? "Your name here"}</p>
           {about && <p className="idcard-about">{about}</p>}

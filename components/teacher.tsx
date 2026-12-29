@@ -36,7 +36,7 @@ export async function TeacherDashboard({ me }: { me: Me }) {
           )}
         </Part></section>
         <aside>
-          <Part of="id"><IdCard school={me.school} name={me.name} no={me.student_no} role="teacher" /></Part>
+          <Part of="id"><IdCard school={me.school} name={me.name} no={me.student_no} role="teacher" photo={me.has_photo} /></Part>
           <Part of={classes.length ? "new-class" : "classes new-class"}><div className="panel">
             <FieldForm action={createClassAction} name="name" label="New class name" submit="Create class"
               hint="You'll get a code to share." inputProps={{ maxLength: 60 }}

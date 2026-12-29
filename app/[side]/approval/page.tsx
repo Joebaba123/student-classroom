@@ -27,7 +27,7 @@ export default async function Approval() {
           <p>To keep students safe, {who} compares your ID with your face before you can use your account.</p>
           <p className="notice">This is a test version. Use sample pictures, not a real ID or a real face.</p>
           <PicturesForm side={me.role} />
-          <p className="note">Only {who}{me.role === "teacher" && " and the super admin"} can see your pictures. They&apos;re stored encrypted, and deleted when there&apos;s a decision, or after 30 days without one.</p>
+          <p className="note">Only {who}{me.role === "teacher" && " and the super admin"} can see these pictures. They&apos;re stored encrypted, and deleted when there&apos;s a decision, or after 30 days without one. If you&apos;re approved, the picture of you stays on your ID card, which only you can open.</p>
         </>
       )}
       <p className="note">Signed in as {me.name} ({me.student_no})</p>

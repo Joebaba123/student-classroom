@@ -18,7 +18,7 @@ Many schools share one site. In each, teachers create classes and share the code
 - The super admin can delete anything, so becoming one needs the `ADMIN_CODE` secret. Never write the real one in the repo.
 - Signing up, signing in on a new device, resetting a password and changing an email all go through `/verify` and `lib/challenges.ts`. Nothing signs anyone in before the emailed code. `students.email` holds only confirmed addresses.
 - No email is sent locally, where the page shows the code. On staging, `@example.com` addresses get a code worked out from `MAIL_TEST_KEY`. Production must never have that secret.
-- New teachers and principals have `approval` other than `approved` until someone compares their ID and selfie (`lib/approvals.ts`). `requireStudent()` and `currentMember()` keep them out; queries about staff must check `approval` too. Their pictures are encrypted with `ID_PHOTO_KEY` and deleted at the decision. Never log, cache or copy them.
+- New teachers and principals have `approval` other than `approved` until someone compares their ID and selfie (`lib/approvals.ts`). `requireStudent()` and `currentMember()` keep them out; queries about staff must check `approval` too. Their pictures are encrypted with `ID_PHOTO_KEY` and deleted at the decision, except that an approved selfie moves to `card_photos` for their own ID card. Never log, cache or copy them.
 - Throw `WrongGuess` for a wrong password or code, and wrap the action in `limited()` from `lib/limits.ts`, which stops repeated guessing.
 - `proxy.ts` sends a strict content security policy. Inline scripts and scripts or images from other sites are blocked.
 - Everyone is a row in `students` with a `role`. Teachers manage only classes whose `teacher_id` is theirs.

@@ -134,7 +134,7 @@ export async function SchoolDashboard({ me, school, search }: { me: Me; school: 
           </Part>
         </section>
         <aside>
-          {!admin && <Part of="id"><IdCard school={me.school} name={me.name} no={me.student_no} role="principal" /></Part>}
+          {!admin && <Part of="id"><IdCard school={me.school} name={me.name} no={me.student_no} role="principal" photo={me.has_photo} /></Part>}
           <Part of="codes">
             {admin && <Codes me={me} school={school} role="principal" />}
             <Codes me={me} school={school} role="teacher" />
