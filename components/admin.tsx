@@ -5,6 +5,8 @@ import { getDb } from "@/lib/db";
 import { ENTRANCES } from "@/lib/roles";
 import { HOME } from "@/lib/sections";
 import { ACTIVITY_LIMIT, PEOPLE_LIMIT, watch } from "@/lib/watching";
+import { listWaiting } from "@/lib/approvals";
+import { Approvals, WaitingNotice } from "./approvals";
 import { CodeMaker } from "./codes";
 import { ButtonForm, FieldForm } from "./forms";
 import { AutoRefresh, CopyButton } from "./live";
@@ -22,7 +24,8 @@ function ago(at: Date): string {
 }
 
 export async function AdminDashboard({ me, search }: { me: Me; search: string }) {
-  const { online, schools, people, activity, warnings, problems } = await watch(await getDb(), me.id, search);
+  const db = await getDb();
+  const [{ online, schools, people, activity, warnings, problems }, waiting] = await Promise.all([watch(db, me.id, search), listWaiting(db, me.id, null)]);
   const sum = (key: "students" | "teachers") => schools.reduce((n, s) => n + s[key], 0);
   const found = schools.filter((s) => s.name.toLowerCase().includes(search.trim().toLowerCase()));
   const wrong = warnings.length + problems.length;
@@ -30,6 +33,7 @@ export async function AdminDashboard({ me, search }: { me: Me; search: string })
     <Shell sections={HOME.admin}>
       <AutoRefresh seconds={10} />
       <h1>All schools</h1>
+      <WaitingNotice n={waiting.length} href="/admin/dashboard?view=approvals" />
       <dl className="figures">
         <div><dt>Online now</dt><dd>{online}</dd></div>
         <div><dt>Schools</dt><dd>{schools.length}</dd></div>
@@ -78,6 +82,7 @@ export async function AdminDashboard({ me, search }: { me: Me; search: string })
           </ul>
           </Part>
 
+          <Part of="approvals"><Approvals me={me} people={waiting} /></Part>
           <Part of="schools">
           <h2 id="schools">Schools</h2>
           {found.length === 0 && <p className="empty">{search ? "No school matches your search." : "Add a school first."}</p>}

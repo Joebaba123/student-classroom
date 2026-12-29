@@ -143,7 +143,7 @@ export async function openDirectChat(db: Db, studentId: number, otherId: number)
      union all
      -- Anyone may write to the staff of their own school, and the principal to anyone in it.
      select 1 from students a join students b on b.school_id = a.school_id
-     where a.id = $1 and b.id = $2 and a.id <> b.id and (b.role in ('teacher', 'principal') or a.role = 'principal')
+     where a.id = $1 and b.id = $2 and a.id <> b.id and a.approval = 'approved' and b.approval = 'approved' and (b.role in ('teacher', 'principal') or a.role = 'principal')
      limit 1`,
     [studentId, otherId],
   );
@@ -164,7 +164,7 @@ export function listStaff(db: Db, personId: number, search = ""): Promise<Contac
   return db.query<Contact>(
     `select s.id, s.name, s.role, array(select c.name from classes c where c.teacher_id = s.id order by c.name) as classes
      from students me join students s on s.school_id = me.school_id
-     where me.id = $1 and s.id <> me.id and s.role in ('teacher', 'principal') and s.name ilike $2
+     where me.id = $1 and s.id <> me.id and s.role in ('teacher', 'principal') and s.approval = 'approved' and s.name ilike $2
      order by s.role, s.name, s.id limit 200`,
     [personId, `%${search.trim().replace(/[\\%_]/g, "\\$&")}%`],
   );

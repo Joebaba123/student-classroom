@@ -43,8 +43,17 @@ export async function signedIn(): Promise<Me[]> {
   return (await Promise.all(SIDES.map((side) => currentStudent(side)))).filter((me) => me !== undefined);
 }
 
-export async function requireStudent(): Promise<Me> {
-  return (await currentStudent()) ?? redirect("/");
+/** Like currentStudent, but not for new staff who still wait for approval. */
+export async function currentMember(named?: Role): Promise<Me | undefined> {
+  const me = await currentStudent(named);
+  return me?.approval === "approved" ? me : undefined;
+}
+
+/** The person signed in. `pending` is for the few pages that new staff may use before they're approved. */
+export async function requireStudent({ pending = false } = {}): Promise<Me> {
+  const me = (await currentStudent()) ?? redirect("/");
+  if (me.approval !== "approved" && !pending) redirect(`/${me.role}/approval`);
+  return me;
 }
 
 export async function lastSchool(): Promise<string | undefined> {

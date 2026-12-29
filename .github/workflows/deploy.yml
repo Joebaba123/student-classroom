@@ -25,6 +25,7 @@ jobs:
       ADMIN_CODE: ${{ secrets.ADMIN_CODE }}
       MAIL_USER: ${{ secrets.MAIL_USER }}
       MAIL_PASSWORD: ${{ secrets.MAIL_PASSWORD }}
+      ID_PHOTO_KEY: ${{ secrets.ID_PHOTO_KEY }}
       MAIL_TEST_KEY: ${{ secrets.MAIL_TEST_KEY }}
       APP_VERSION: ${{ github.sha }}
     steps: &deploy_steps
@@ -65,5 +66,6 @@ jobs:
       ADMIN_CODE: ${{ secrets.ADMIN_CODE }}
       MAIL_USER: ${{ secrets.MAIL_USER }}
       MAIL_PASSWORD: ${{ secrets.MAIL_PASSWORD }}
+      ID_PHOTO_KEY: ${{ secrets.ID_PHOTO_KEY }}
       APP_VERSION: ${{ github.sha }}
     steps: *deploy_steps

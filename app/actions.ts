@@ -4,12 +4,13 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { changePassword, confirmPassword, endAllSessions, normalizeStudentNo, signIn, type Role } from "@/lib/accounts";
+import { decide } from "@/lib/approvals";
 import { finishChallenge, getChallenge, issueCode, setEmail, startChallenge, startReset } from "@/lib/challenges";
 import { createGroup, joinClass, joinGroup, leaveGroup } from "@/lib/classes";
 import { getDb, type Db } from "@/lib/db";
 import { UserError, WrongGuess } from "@/lib/errors";
 import { limited } from "@/lib/limits";
-import { sendCode, sendEmailChanged } from "@/lib/mail";
+import { sendCode, sendDecision, sendEmailChanged } from "@/lib/mail";
 import { openClassChat, openDirectChat, openGroupChat } from "@/lib/messages";
 import { toId } from "@/lib/params";
 import { setPrograms } from "@/lib/programs";
@@ -213,7 +214,7 @@ export async function forgotPasswordAction(_: FormState, form: FormData): Promis
 }
 
 export async function changeEmailAction(_: FormState, form: FormData): Promise<FormState> {
-  const me = await requireStudent();
+  const me = await requireStudent({ pending: true });
   const email = text(form, "email");
   const db = await getDb();
   const r = await attempt(email, async () => {
@@ -238,7 +239,7 @@ export async function signOutAction(form: FormData): Promise<void> {
 }
 
 export async function changePasswordAction(_: FormState, form: FormData): Promise<FormState> {
-  const me = await requireStudent();
+  const me = await requireStudent({ pending: true });
   const db = await getDb();
   const r = await attempt("", async () => {
     if (text(form, "new") !== text(form, "again")) throw new UserError("The two new passwords aren't the same.");
@@ -252,7 +253,7 @@ export async function changePasswordAction(_: FormState, form: FormData): Promis
 }
 
 export async function signOutEverywhereAction(): Promise<void> {
-  const me = await requireStudent();
+  const me = await requireStudent({ pending: true });
   const db = await getDb();
   await endAllSessions(db, me.id);
   await record(db, me, "signed out of all their devices");
@@ -371,6 +372,20 @@ export async function makeCodeAction(_: FormState, form: FormData): Promise<Form
   await record(db, me, `made a ${role} code`);
   revalidatePath("/[side]/dashboard", "page");
   return { value: String(id), made: { code: r.ok, role, school: school?.name ?? "" } };
+}
+
+/** Approves new staff, or sends their pictures back with a reason. lib/approvals.ts checks who may. */
+export async function decideAction(_: FormState, form: FormData): Promise<FormState> {
+  const me = await requireStudent();
+  const db = await getDb();
+  const reason = form.has("reason") ? text(form, "reason") : null;
+  const r = await attempt("", () => decide(db, me.id, toId(form.get("id")), reason));
+  revalidatePath("/[side]/dashboard", "page");
+  if ("state" in r) return r.state;
+  const { name, student_no, role, email } = r.ok;
+  await record(db, me, `${reason === null ? "approved" : "sent back the pictures of"} the ${role} ${name} (${student_no})`);
+  if (email) after(() => sendDecision(email, reason).catch((e) => console.error("Could not email a decision:", e)));
+  return {};
 }
 
 /** What principals and the super admin change. lib/ checks which of them may do each. */

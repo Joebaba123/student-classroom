@@ -23,7 +23,7 @@ export const LIST_LIMIT = 100;
 /** A principal supervises their own school. The super admin supervises all of them. */
 export async function requireSupervisor(q: Queryable, id: number, schoolId: number | null): Promise<"principal" | "admin"> {
   const [who] = await q.query<{ role: "principal" | "admin" }>(
-    "select role from students where id = $1 and (role = 'admin' or (role = 'principal' and school_id = $2))",
+    "select role from students where id = $1 and approval = 'approved' and (role = 'admin' or (role = 'principal' and school_id = $2))",
     [id, schoolId],
   );
   if (!who) throw new UserError("Only the principal can do that.");
@@ -41,13 +41,13 @@ export async function overview(db: Db, supervisorId: number, schoolId: number, s
          case when s.role = 'teacher' then array(select c.name from classes c where c.teacher_id = s.id order by c.name)
            else array(select c.name from enrollments e join classes c on c.id = e.class_id
              where e.student_id = s.id order by c.name) end as classes
-       from students s left join programs p on p.id = s.program_id where s.school_id = $3 and s.role = $4 and (s.name ilike $1 or s.student_no ilike $1)
+       from students s left join programs p on p.id = s.program_id where s.school_id = $3 and s.role = $4 and s.approval = 'approved' and (s.name ilike $1 or s.student_no ilike $1)
        order by s.created_at desc, s.id desc limit $2`,
       [match, LIST_LIMIT, schoolId, role],
     );
   const [[totals], principals, teachers, students, classes] = await Promise.all([
     db.query<{ teachers: number; students: number; classes: number }>(
-      `select (select count(*)::int from students where school_id = $1 and role = 'teacher') as teachers,
+      `select (select count(*)::int from students where school_id = $1 and role = 'teacher' and approval = 'approved') as teachers,
          (select count(*)::int from students where school_id = $1 and role = 'student') as students,
          (select count(*)::int from classes where school_id = $1) as classes`,
       [schoolId],
