@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { createGroupAction, joinGroupAction, leaveGroupAction, openChatAction } from "@/app/actions";
 import { ButtonForm, FieldForm } from "@/components/forms";
+import { Part, Sections } from "@/components/sections";
 import { Shell } from "@/components/shell";
 import { TeacherClass } from "@/components/teacher";
 import { getClass } from "@/lib/classes";
@@ -32,8 +33,13 @@ export default async function ClassPage({ params }: { params: Promise<{ id: stri
           <ButtonForm action={openChatAction} hidden={{ kind: "class", id: cls.id }} className="button">Open class chat</ButtonForm>
         </div>
       </div>
-      <div className="dash">
+      <Sections items={[
+        { id: "groups", label: "Groups" },
+        ...(mine ? [] : [{ id: "new-group", label: "New group" }]),
+        { id: "classmates", label: "Classmates" },
+      ]}>
         <section>
+          <Part of="groups">
           <h2>Groups</h2>
           {cls.groups.length === 0 && <p className="empty">No groups yet. Create the first one.</p>}
           <ul className="rows">
@@ -55,14 +61,15 @@ export default async function ClassPage({ params }: { params: Promise<{ id: stri
               </li>
             ))}
           </ul>
+          </Part>
           {!mine && (
-            <div className="panel">
+            <Part of={cls.groups.length ? "new-group" : "groups new-group"}><div className="panel">
               <FieldForm action={createGroupAction} name="name" label="New group name" submit="Create group"
                 hint="You'll be its first member." hidden={{ class_id: cls.id }} inputProps={{ maxLength: 40 }} />
-            </div>
+            </div></Part>
           )}
         </section>
-        <aside>
+        <aside><Part of="classmates">
           <h2>Classmates</h2>
           {cls.classmates.length === 0 && <p className="empty">You&apos;re the first one here.</p>}
           <ul className="rows">
@@ -73,8 +80,8 @@ export default async function ClassPage({ params }: { params: Promise<{ id: stri
               </li>
             ))}
           </ul>
-        </aside>
-      </div>
+        </Part></aside>
+      </Sections>
     </Shell>
   );
 }

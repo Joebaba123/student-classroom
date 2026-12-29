@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { joinClassAction } from "@/app/actions";
 import { FieldForm } from "@/components/forms";
 import { IdCard } from "@/components/idcard";
+import { Part, Sections } from "@/components/sections";
 import { Shell } from "@/components/shell";
 import { AdminDashboard } from "@/components/admin";
 import { SchoolDashboard } from "@/components/principal";
@@ -31,8 +32,8 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const classes = await listClasses(await getDb(), me.id);
   return (
     <Shell>
-      <div className="dash">
-        <section>
+      <Sections items={[{ id: "classes", label: "My classes" }, { id: "join", label: "Join a class" }, { id: "id", label: "My ID" }]}>
+        <section><Part of="classes">
           <h1>My classes</h1>
           {classes.length === 0 ? (
             <p className="empty">No classes yet. Enter a class code to join your first one.</p>
@@ -50,8 +51,9 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
               ))}
             </ul>
           )}
-        </section>
+        </Part></section>
         <aside>
+          <Part of="id">
           <IdCard school={me.school} name={me.name} no={me.student_no} about={studies(me)} />
           {me.last_name ? <p><Link href="/student/details">Change my year or course</Link></p> : (
             <div className="panel codebox">
@@ -60,12 +62,13 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
               <Link href="/student/details" className="button">Add my details</Link>
             </div>
           )}
-          <div className="panel">
+          </Part>
+          <Part of={classes.length ? "join" : "classes join"}><div className="panel">
             <FieldForm action={joinClassAction} name="code" label="Class code" submit="Join class"
               hint="Your teacher gives you this code." inputProps={{ maxLength: 20, placeholder: "ABCD-123", className: "code" }} />
-          </div>
+          </div></Part>
         </aside>
-      </div>
+      </Sections>
     </Shell>
   );
 }

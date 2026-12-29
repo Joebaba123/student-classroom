@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import { getId, getTeacher, newPage, SAMPLE } from "./people";
+import { getId, getTeacher, newPage, SAMPLE, section } from "./people";
 
 // Waiting for the other person's screen takes a few seconds each time, so these run side by side.
 test.describe.configure({ mode: "parallel" });
@@ -36,6 +36,7 @@ test("a student introduces themself to a teacher in private", async ({ page: tea
   await student.getByRole("button", { name: "Save my details" }).click();
   await expect(student.getByText("Saved.")).toBeVisible();
   await student.goto("/student/dashboard");
+  await section(student, "My ID");
   await expect(student.locator(".idcard")).toContainText("Grade 12 ABM");
 });
 
@@ -45,10 +46,12 @@ async function groupChat(page: Page, browser: Browser, group: string): Promise<P
   await Promise.all([getId(page, `${SAMPLE}/student`, "Papaya Mocksworth"), getId(friend, `${SAMPLE}/student`, "Turnip Testerly")]);
   for (const p of [page, friend]) {
     await p.goto("/student/dashboard");
+    await section(p, "Join a class");
     await p.getByLabel("Class code").fill("ENG-9TB");
     await p.getByRole("button", { name: "Join class" }).click();
     await expect(p.getByRole("heading", { name: "Groups" })).toBeVisible();
   }
+  await section(page, "New group");
   await page.getByLabel("New group name").fill(group);
   await page.getByRole("button", { name: "Create group" }).click();
   await page.getByRole("button", { name: "Group chat" }).click();

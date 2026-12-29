@@ -1,10 +1,11 @@
 import { expect, test, type Page } from "@playwright/test";
-import { getId as signUp, SAMPLE } from "./people";
+import { getId as signUp, SAMPLE, section } from "./people";
 
 const getId = (page: Page, name: string) => signUp(page, `${SAMPLE}/student`, name);
 
 async function joinClass(page: Page, code: string) {
   await page.goto("/student/dashboard");
+  await section(page, "Join a class");
   await page.getByLabel("Class code").fill(code);
   await page.getByRole("button", { name: "Join class" }).click();
 }
@@ -41,6 +42,7 @@ test("two classmates form a group and message each other", async ({ page, browse
   await getId(friend, "Turnip Testerly");
   await joinClass(page, "ICT-3HV");
   await expect(page.getByRole("heading", { name: "Groups" })).toBeVisible();
+  await section(page, "New group");
   await page.getByLabel("New group name").fill(group);
   await page.getByRole("button", { name: "Create group" }).click();
   await expect(page.getByText("Your group")).toBeVisible();
