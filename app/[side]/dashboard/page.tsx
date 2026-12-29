@@ -9,6 +9,7 @@ import { SchoolDashboard } from "@/components/principal";
 import { TeacherDashboard } from "@/components/teacher";
 import { listClasses } from "@/lib/classes";
 import { getDb } from "@/lib/db";
+import { studies } from "@/lib/levels";
 import { toId } from "@/lib/params";
 import { supervisedSchool } from "@/lib/schools";
 import { requireStudent } from "@/lib/session";
@@ -50,7 +51,14 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           )}
         </section>
         <aside>
-          <IdCard name={me.name} no={me.student_no} />
+          <IdCard name={me.name} no={me.student_no} about={studies(me)} />
+          {me.last_name ? <p><Link href="/student/details">Change my year or course</Link></p> : (
+            <div className="panel codebox">
+              <h2>Complete your details</h2>
+              <p className="note">Add your full name, year and course, so your teachers know who is writing.</p>
+              <Link href="/student/details" className="button">Add my details</Link>
+            </div>
+          )}
           <div className="panel">
             <FieldForm action={joinClassAction} name="code" label="Class code" submit="Join class"
               hint="Your teacher gives you this code." inputProps={{ maxLength: 20, placeholder: "ABCD-123", className: "code" }} />

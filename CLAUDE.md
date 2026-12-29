@@ -8,10 +8,13 @@ Many schools share one site. In each, teachers create classes and share the code
 - Never edit a migration that has been merged. Add the next numbered file in `db/migrations/`.
 - Migrations must work with the previous version of the app, because a rollback restores code and not data. Add first; remove in a later release.
 - Every new table needs `enable row level security`, or Supabase exposes it publicly.
-- `/` lists the schools. People enter at `/s/<school>/student`, `/teacher` or `/principal`, and the super admin at `/admin`. Nothing links to `/admin`.
+- `/` asks for a level, then `/find/<level>/<course>` shows only the schools that offer it (`school_programs`). Junior high skips the course. People enter at `/s/<school>/student`, `/teacher` or `/principal`, and the super admin at `/admin`. Nothing links to `/admin`.
 - Signed-in pages are at `/<role>/...`, and each role has its own sign-in cookie, so one browser can hold several. `proxy.ts` reads the role from the address; scripts calling `/api` send it as `x-side`.
 - Schools are closed to each other. Every query about people or classes must stay within one `school_id`, except for the super admin.
-- Students sign up freely. A teacher needs a one-time code from their principal, and a principal one from the super admin.
+- Students sign up freely. A teacher needs a one-time code from their principal, and a principal one from the super admin. Codes are random and made with one click.
+- A student's `name` is built from its parts in `lib/students.ts`, last name first. Staff names are one field.
+- Change a chat only through `change()` in `lib/messages.ts`. It numbers each change, and open chats ask for what is newer.
+- Anyone may message staff at their own school. In a class chat, only the teacher runs polls, pins and random picks.
 - The super admin can delete anything, so becoming one needs the `ADMIN_CODE` secret. Never write the real one in the repo.
 - Everyone is a row in `students` with a `role`. Teachers manage only classes whose `teacher_id` is theirs.
 - `record()` in `lib/watching.ts` adds to the super admin's activity list. Never pass it what a message says.

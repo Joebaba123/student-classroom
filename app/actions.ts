@@ -8,8 +8,10 @@ import { getDb, type Db } from "@/lib/db";
 import { UserError } from "@/lib/errors";
 import { openClassChat, openDirectChat, openGroupChat } from "@/lib/messages";
 import { toId } from "@/lib/params";
+import { setPrograms } from "@/lib/programs";
 import { entrancePath, schoolRole, toSide } from "@/lib/roles";
-import { addSchool, cancelInvite, createInvite, deleteSchool, findSchool, renameSchool, signUp, WrongCode } from "@/lib/schools";
+import { addSchool, cancelInvite, createInvite, deleteSchool, findSchool, renameSchool, signUp, supervisedSchool, WrongCode } from "@/lib/schools";
+import { signUpStudent, updateStudent, type StudentForm } from "@/lib/students";
 import { deleteAccount, deleteClass } from "@/lib/supervising";
 import { allowBack, changeCode, createClass, createClassGroup, deleteClassChat, deleteGroup, removeStudent, setGroup } from "@/lib/teaching";
 import { requireStudent, startSession, stopSession } from "@/lib/session";
@@ -20,6 +22,11 @@ export interface FormState {
   /** What was typed, so that an error doesn't wipe the form. */
   value?: string;
   extra?: string;
+  /** Everything typed, on forms with several fields. */
+  values?: StudentForm;
+  /** A code that was just made, and what it is for. */
+  made?: { code: string; role: "teacher" | "principal"; school: string };
+  saved?: boolean;
 }
 
 const text = (form: FormData, key: string) => {
@@ -37,6 +44,11 @@ async function attempt<T>(value: string, fn: () => Promise<T>): Promise<{ ok: T 
   }
 }
 
+const studentForm = (form: FormData): StudentForm => ({
+  last: text(form, "last_name"), first: text(form, "first_name"), middle: text(form, "middle_initial"),
+  suffix: text(form, "suffix"), program: text(form, "program"), year: text(form, "year_level"),
+});
+
 /** Which entrance a form was on. */
 async function entranceOf(db: Db, form: FormData) {
   const who = text(form, "role");
@@ -50,6 +62,7 @@ export async function signUpAction(_: FormState, form: FormData): Promise<FormSt
   const code = text(form, "code");
   const db = await getDb();
   const { role, school } = await entranceOf(db, form);
+  if (role === "student") return signUpStudentAction(form);
   const r = await attempt(name, async () => {
     try {
       return await signUp(db, role, school, name, text(form, "password"), code);
@@ -63,6 +76,27 @@ export async function signUpAction(_: FormState, form: FormData): Promise<FormSt
   await startSession(r.ok, school?.slug);
   await record(db, r.ok, `got a new ${role} ID`);
   redirect(`/${role}/welcome`);
+}
+
+async function signUpStudentAction(form: FormData): Promise<FormState> {
+  const db = await getDb();
+  const { school } = await entranceOf(db, form);
+  const values = studentForm(form);
+  const r = await attempt("", () => signUpStudent(db, school, values, text(form, "password")));
+  if ("state" in r) return { ...r.state, values };
+  await startSession(r.ok, school?.slug);
+  await record(db, r.ok, "got a new student ID");
+  redirect("/student/welcome");
+}
+
+export async function updateStudentAction(_: FormState, form: FormData): Promise<FormState> {
+  const me = await requireStudent();
+  const values = studentForm(form);
+  const r = await attempt("", async () => updateStudent(await getDb(), me.id, values));
+  if ("state" in r) return { ...r.state, values };
+  await record(await getDb(), me, "updated their details");
+  revalidatePath("/[side]", "layout");
+  return { saved: true };
 }
 
 export async function signInAction(_: FormState, form: FormData): Promise<FormState> {
@@ -188,6 +222,20 @@ export async function manageClassAction(_: FormState, form: FormData): Promise<F
   return "state" in r ? r.state : {};
 }
 
+/** Makes a random code with one click. */
+export async function makeCodeAction(_: FormState, form: FormData): Promise<FormState> {
+  const me = await requireStudent();
+  const id = toId(form.get("id"));
+  const role = text(form, "role") === "principal" ? "principal" : "teacher";
+  const db = await getDb();
+  const r = await attempt(String(id || ""), () => createInvite(db, me.id, id, role));
+  if ("state" in r) return r.state;
+  const school = await supervisedSchool(db, me.id, id);
+  await record(db, me, `made a ${role} code`);
+  revalidatePath("/[side]/dashboard", "page");
+  return { value: String(id), made: { code: r.ok, role, school: school?.name ?? "" } };
+}
+
 /** What principals and the super admin change. lib/ checks which of them may do each. */
 export async function superviseAction(_: FormState, form: FormData): Promise<FormState> {
   const me = await requireStudent();
@@ -198,8 +246,7 @@ export async function superviseAction(_: FormState, form: FormData): Promise<For
     switch (text(form, "change")) {
       case "delete-account": return `deleted the account ${await deleteAccount(db, me.id, id)}`;
       case "delete-class": return `deleted the class ${await deleteClass(db, me.id, id)}`;
-      case "teacher-code": await createInvite(db, me.id, id, "teacher", typed); return "made a teacher code";
-      case "principal-code": await createInvite(db, me.id, id, "principal", typed); return "made a principal code";
+      case "set-programs": await setPrograms(db, me.id, id, form.getAll("program").map(toId)); return "changed the courses a school offers";
       case "cancel-code": await cancelInvite(db, me.id, id); return "cancelled a code";
       case "add-school": return `added the school ${(await addSchool(db, me.id, typed)).name}`;
       case "rename-school": await renameSchool(db, me.id, id, typed); return "renamed a school";

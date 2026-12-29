@@ -4,6 +4,7 @@ import type { Me } from "@/lib/accounts";
 import { getDb } from "@/lib/db";
 import { ENTRANCES } from "@/lib/roles";
 import { ACTIVITY_LIMIT, PEOPLE_LIMIT, watch } from "@/lib/watching";
+import { CodeMaker } from "./codes";
 import { ButtonForm, FieldForm } from "./forms";
 import { AutoRefresh, CopyButton } from "./live";
 import { Shell } from "./shell";
@@ -101,9 +102,16 @@ export async function AdminDashboard({ me, search }: { me: Me; search: string })
           {people.length === PEOPLE_LIMIT && <p className="note">Showing the first {PEOPLE_LIMIT}. Search to find others.</p>}
         </section>
         <aside>
+          {schools.length > 0 && (
+            <div className="panel codebox">
+              <h2>Make a code</h2>
+              <p className="note">Choose a school, then press a button. Each code gets one person an ID.</p>
+              <CodeMaker roles={["principal", "teacher"]} schools={schools.map(({ id, name }) => ({ id, name }))} />
+            </div>
+          )}
           <div className="panel">
             <FieldForm action={superviseAction} name="typed" label="New school's name" submit="Add school" hidden={{ change: "add-school" }}
-              hint="Then open the school to get its principal code." inputProps={{ maxLength: 80 }} />
+              hint="Then open the school to choose its courses." inputProps={{ maxLength: 80 }} />
           </div>
           <form className="panel field-form" action="/admin/dashboard" role="search">
             <div className="field">
