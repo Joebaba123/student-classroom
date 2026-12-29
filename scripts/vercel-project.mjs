@@ -6,7 +6,7 @@
 // setup and find pass the ids to later GitHub Actions steps.
 import { appendFileSync } from "node:fs";
 
-const { VERCEL_TOKEN, SITE, DATABASE_URL, ADMIN_CODE, MAIL_USER, MAIL_PASSWORD, MAIL_TEST_KEY, GITHUB_ENV } = process.env;
+const { VERCEL_TOKEN, SITE, DATABASE_URL, ADMIN_CODE, MAIL_USER, MAIL_PASSWORD, MAIL_TEST_KEY, ID_PHOTO_KEY, GITHUB_ENV } = process.env;
 const command = process.argv[2];
 
 function stop(message) {
@@ -71,9 +71,10 @@ if (command === "url") {
     if ((ADMIN_CODE ?? "").replace(/[^A-Za-z0-9]/g, "").length < 12)
       stop("The ADMIN_CODE secret needs at least 12 letters and numbers.");
     if (!MAIL_USER || !MAIL_PASSWORD) stop("The MAIL_USER and MAIL_PASSWORD secrets are missing.");
+    if ((ID_PHOTO_KEY ?? "").length < 32) stop("The ID_PHOTO_KEY secret needs at least 32 characters.");
     // It lets made-up addresses skip real email, which only a test site may do.
     if (MAIL_TEST_KEY && SITE !== "staging") stop("Only staging may have MAIL_TEST_KEY.");
-    for (const [key, value] of Object.entries({ DATABASE_URL, ADMIN_CODE, MAIL_USER, MAIL_PASSWORD, ...(MAIL_TEST_KEY && { MAIL_TEST_KEY }) }))
+    for (const [key, value] of Object.entries({ DATABASE_URL, ADMIN_CODE, MAIL_USER, MAIL_PASSWORD, ID_PHOTO_KEY, ...(MAIL_TEST_KEY && { MAIL_TEST_KEY }) }))
       await api("POST", `/v10/projects/${project.id}/env?upsert=true&${team}`, {
         key, value, type: "sensitive", target: ["production"],
       });

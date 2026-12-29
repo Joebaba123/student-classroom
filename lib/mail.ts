@@ -48,5 +48,10 @@ const WHY = {
 export const sendCode = (to: string, code: string, purpose: keyof typeof WHY) =>
   send(to, `${code} is your Student Classroom code`, `Your code is ${code}\n\n${WHY[purpose]}\n\nIt works for 10 minutes. Never give it to anyone, even a teacher.`);
 
+export const sendDecision = (to: string, reason: string | null) =>
+  reason === null
+    ? send(to, "Your Student Classroom account is approved", "Your ID was checked and you're approved. Sign in to start.\n\nYour pictures were deleted.")
+    : send(to, "Please send new pictures to Student Classroom", `Your pictures were sent back: ${reason}.\n\nSign in to send new ones. The old ones were deleted.`);
+
 export const sendEmailChanged = (to: string) =>
   send(to, "Your Student Classroom email was changed", "Your account now uses a different email address.\n\nIf this wasn't you, tell your teacher or principal right away.");

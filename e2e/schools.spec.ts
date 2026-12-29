@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { adminAt, fillStudent, getId, makeCode, newPage, shown, signUp, section, signOut, confirmEmail } from "./people";
+import { adminAt, fillStudent, getId, makeCode, newPage, shown, signUp, section, signOut, confirmEmail, sendPictures, approve } from "./people";
 
 test("a new school: admin adds it, principal invites a teacher, a student finds it", async ({ page: admin, browser }, info) => {
   const name = `Fake Narra School ${info.project.name}`;
@@ -18,7 +18,9 @@ test("a new school: admin adds it, principal invites a teacher, a student finds 
 
   const principal = await newPage(browser);
   principal.on("dialog", (d) => d.accept());
-  expect(await getId(principal, `${path}/principal`, "Principal Oak Sampleton", principalCode)).toMatch(/^PR-/);
+  expect(await getId(principal, `${path}/principal`, `Principal Oak ${info.project.name}`, principalCode)).toMatch(/^PR-/);
+  await sendPictures(principal);
+  await approve(admin, "admin", `Principal Oak ${info.project.name}`);
   await principal.goto("/principal/dashboard");
   await expect(principal.getByText("General Mathematics")).toHaveCount(0); // Another school's class.
   const teacherCode = await makeCode(principal, "teacher");
@@ -29,7 +31,9 @@ test("a new school: admin adds it, principal invites a teacher, a student finds 
   await expect(principal.getByText("Courses and strands (1)")).toBeVisible();
 
   const teacher = await newPage(browser);
-  await getId(teacher, `${path}/teacher`, "Mr. Bogus", teacherCode);
+  await getId(teacher, `${path}/teacher`, `Mr. Bogus ${info.project.name}`, teacherCode);
+  await sendPictures(teacher);
+  await approve(principal, "principal", `Mr. Bogus ${info.project.name}`);
   await signUp(await newPage(browser), `${path}/teacher`, "Copycat", teacherCode);
 
   const student = await newPage(browser);
@@ -62,7 +66,7 @@ test("a new school: admin adds it, principal invites a teacher, a student finds 
   await expect(principal.getByText("General Mathematics")).toHaveCount(0);
   await section(principal, "Teachers");
   await principal.getByRole("button", { name: "Delete teacher" }).click();
-  await expect(principal.getByRole("listitem", { name: "Mr. Bogus" })).toHaveCount(0);
+  await expect(principal.getByRole("listitem", { name: `Mr. Bogus ${info.project.name}` })).toHaveCount(0);
   await teacher.goto("/teacher/dashboard");
   await expect(teacher.getByRole("heading", { name: "Find your school" })).toBeVisible();
 });

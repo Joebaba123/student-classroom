@@ -73,6 +73,29 @@ export async function getId(page: Page, entrance: string, name: string, code?: s
   return page.getByTestId("student-no").innerText();
 }
 
+/** Sends two made-up pictures from the ID check page. */
+export async function sendPictures(page: Page) {
+  await page.goto(`/${new URL(page.url()).pathname.split("/")[1]}/approval`);
+  const picture = { name: "sample.png", mimeType: "image/png", buffer: await page.screenshot() };
+  for (const label of ["Picture of your valid ID", "Picture of you"]) {
+    await page.getByLabel(label, { exact: true }).setInputFiles(picture);
+    await expect(page.getByRole("img", { name: `Your ${label.toLowerCase()}`, exact: true })).toBeVisible();
+  }
+  await page.getByRole("button", { name: "Send for approval" }).click();
+  await expect(page.getByRole("heading", { name: "Waiting for approval" })).toBeVisible();
+}
+
+/** Lets new staff in, from another tab of someone who may. */
+export async function approve(reviewer: Page, side: "admin" | "principal", name: string) {
+  const tab = await reviewer.context().newPage();
+  tab.on("dialog", (d) => d.accept());
+  await tab.goto(`/${side}/dashboard?view=approvals`);
+  const row = tab.getByRole("listitem", { name, exact: true });
+  await row.getByRole("button", { name: "Approve" }).click();
+  await expect(row).toHaveCount(0);
+  await tab.close();
+}
+
 /** Opens a school as a new super admin. */
 export async function adminAt(page: Page, school: string) {
   await getId(page, "/admin", "Admin Sampleton", "LOCAL-SUPER-ADMIN");
@@ -96,6 +119,10 @@ export async function getTeacher(page: Page, browser: Browser, name: string) {
   const admin = await newPage(browser);
   await adminAt(admin, "Sample High School");
   const code = await makeCode(admin, "teacher");
+  const no = await getId(page, `${SAMPLE}/teacher`, name, code);
+  await sendPictures(page);
+  await approve(admin, "admin", name);
   await admin.context().close();
-  return getId(page, `${SAMPLE}/teacher`, name, code);
+  await page.goto("/teacher/welcome");
+  return no;
 }

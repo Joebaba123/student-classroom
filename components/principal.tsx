@@ -5,6 +5,8 @@ import { allPrograms, programsAt } from "@/lib/programs";
 import { openInvites, type School } from "@/lib/schools";
 import { HOME } from "@/lib/sections";
 import { LIST_LIMIT, overview, type Person } from "@/lib/supervising";
+import { listWaiting } from "@/lib/approvals";
+import { Approvals, WaitingNotice } from "./approvals";
 import { CodeMaker } from "./codes";
 import { ButtonForm, FieldForm } from "./forms";
 import { CopyButton } from "./live";
@@ -75,8 +77,8 @@ async function Codes({ me, school, role }: { me: Me; school: School; role: "teac
 export async function SchoolDashboard({ me, school, search }: { me: Me; school: School; search: string }) {
   const admin = me.role === "admin";
   const db = await getDb();
-  const [{ totals, principals, teachers, students, classes }, programs, offered] = await Promise.all([
-    overview(db, me.id, school.id, search), allPrograms(db), programsAt(db, school.id),
+  const [{ totals, principals, teachers, students, classes }, programs, offered, waiting] = await Promise.all([
+    overview(db, me.id, school.id, search), allPrograms(db), programsAt(db, school.id), listWaiting(db, me.id, school.id),
   ]);
   const none = <p className="empty">{search ? "Nothing matches your search." : "None yet."}</p>;
   const more = (shown: number) =>
@@ -91,8 +93,10 @@ export async function SchoolDashboard({ me, school, search }: { me: Me; school: 
           <div className="heading">
           {admin && <p><Link href="/admin/dashboard">Back to all schools</Link></p>}
           <h1>{admin ? school.name : "Whole school"}</h1>
+          <WaitingNotice n={waiting.length} href={`/${me.role}/dashboard?${admin ? `school=${school.id}&` : ""}view=approvals`} />
           </div>
           {admin && <Part of="principals"><h2>Principals</h2>{principals.length ? <People people={principals} kind="principal" message={false} /> : none}</Part>}
+          <Part of="approvals"><Approvals me={me} people={waiting} /></Part>
           <Part of="teachers">
           <h2 id="teachers">Teachers ({totals.teachers})</h2>
           {teachers.length ? <People people={teachers} kind="teacher" message={!admin} /> : none}

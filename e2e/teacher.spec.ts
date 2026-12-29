@@ -1,9 +1,9 @@
 import { expect, test } from "@playwright/test";
-import { adminAt, getId, getTeacher, makeCode, newPage, SAMPLE, section, signOut } from "./people";
+import { adminAt, getId, getTeacher, makeCode, newPage, SAMPLE, section, signOut, sendPictures, approve } from "./people";
 
-test("a teacher shares a code, sees the student, messages them, and removes them", async ({ page, browser }) => {
+test("a teacher shares a code, sees the student, messages them, and removes them", async ({ page, browser }, info) => {
   page.on("dialog", (d) => d.accept());
-  await getTeacher(page, browser, "Ms. Fern Sampleton");
+  await getTeacher(page, browser, `Ms. Fern ${info.project.name}`);
   await expect(page.getByTestId("student-no")).toHaveText(/^TC-\w{6}$/);
   await page.getByRole("link", { name: "Go to my dashboard" }).click();
   await section(page, "New class");
@@ -67,9 +67,9 @@ test("choosing teacher doesn't get a student in, and old links lead to the schoo
   }
 });
 
-test("a class page shows one section at a time, and keeps it", async ({ page, browser }) => {
+test("a class page shows one section at a time, and keeps it", async ({ page, browser }, info) => {
   await page.setViewportSize({ width: 360, height: 700 });
-  await getTeacher(page, browser, "Ms. Reed Sampleton");
+  await getTeacher(page, browser, `Ms. Reed ${info.project.name}`);
   await page.goto("/teacher/dashboard");
   await section(page, "New class");
   await page.getByLabel("New class name").fill("Fake Sections");
@@ -105,9 +105,9 @@ test("a class page shows one section at a time, and keeps it", async ({ page, br
   await expect(students).toBeVisible();
 });
 
-test("a teacher makes and deletes groups", async ({ page, browser }) => {
+test("a teacher makes and deletes groups", async ({ page, browser }, info) => {
   page.on("dialog", (d) => d.accept());
-  await getTeacher(page, browser, "Mr. Moss Placeholder");
+  await getTeacher(page, browser, `Mr. Moss ${info.project.name}`);
   await page.getByRole("link", { name: "Go to my dashboard" }).click();
   await section(page, "New class");
   await page.getByLabel("New class name").fill("Fake Geology");
@@ -149,13 +149,16 @@ test("a teacher makes and deletes groups", async ({ page, browser }) => {
   await expect(student.getByText("Project Group")).toBeVisible();
 });
 
-test("one browser holds a super admin, a principal, a teacher and a student in separate tabs", async ({ page: admin, context }) => {
+test("one browser holds a super admin, a principal, a teacher and a student in separate tabs", async ({ page: admin, context }, info) => {
   await adminAt(admin, "Sample High School");
   const code = await makeCode(admin, "teacher");
   const teacher = await context.newPage();
   await teacher.goto(`${SAMPLE}/teacher`);
   await expect(teacher.getByRole("link", { name: "Get a teacher ID" })).toBeVisible();
-  await getId(teacher, `${SAMPLE}/teacher`, "Ms. Tab Sampleton", code);
+  await getId(teacher, `${SAMPLE}/teacher`, `Ms. Tab ${info.project.name}`, code);
+  await sendPictures(teacher);
+  await approve(admin, "admin", `Ms. Tab ${info.project.name}`);
+  await teacher.goto("/teacher/welcome");
   await teacher.getByRole("link", { name: "Go to my dashboard" }).click();
   await section(teacher, "New class");
   await teacher.getByLabel("New class name").fill("Fake Tabs");
@@ -183,7 +186,10 @@ test("one browser holds a super admin, a principal, a teacher and a student in s
   // A principal too, without signing out of the super admin.
   const principalCode = await makeCode(admin, "principal");
   const principal = await context.newPage();
-  await getId(principal, `${SAMPLE}/principal`, "Principal Tab", principalCode);
+  await getId(principal, `${SAMPLE}/principal`, `Principal Tab ${info.project.name}`, principalCode);
+  await sendPictures(principal);
+  await approve(admin, "admin", `Principal Tab ${info.project.name}`);
+  await principal.goto("/principal/welcome");
   await principal.getByRole("link", { name: "Go to my dashboard" }).click();
   await expect(principal.getByRole("heading", { name: "Whole school" })).toBeVisible();
   await admin.reload();

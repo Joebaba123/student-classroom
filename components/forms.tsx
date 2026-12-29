@@ -90,3 +90,26 @@ export function PickForm(props: {
     </form>
   );
 }
+
+/** Sends pictures back, with a reason from a list. */
+export function ReasonForm(props: { action: Action; hidden: Record<string, string | number>; reasons: string[] }) {
+  const [state, action, pending] = useActionState(props.action, {});
+  const id = useId();
+  return (
+    <details>
+      <summary>Ask for new pictures</summary>
+      <form action={action} className="field-form">
+        {Object.entries(props.hidden).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
+        <div className="field">
+          <label htmlFor={id}>What&apos;s wrong?</label>
+          <select id={id} name="reason" required defaultValue="">
+            <option value="" disabled>Choose one</option>
+            {props.reasons.map((r) => <option key={r}>{r}</option>)}
+          </select>
+        </div>
+        <button className="button quiet" disabled={pending}>Send back</button>
+        {state.error && <p className="note error" role="alert">{state.error}</p>}
+      </form>
+    </details>
+  );
+}

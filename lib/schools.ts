@@ -165,6 +165,7 @@ export async function signUp(db: Db, role: Exclude<Role, "student">, school: Sch
           : "That code doesn't work. Each code works once, so ask the super admin for a new one.",
       );
     const person = await register(q, name, password, role, school.id);
+    await q.query("update students set approval = 'photos' where id = $1", [person.id]);
     await q.query("update invites set used_at = now() where id = $1", [invite.id]);
     return person;
   });

@@ -11,7 +11,7 @@ import { requireStudent } from "@/lib/session";
 export const metadata: Metadata = { title: "Password and security" };
 
 export default async function Security() {
-  const me = await requireStudent();
+  const me = await requireStudent({ pending: true });
   const devices = await countSessions(await getDb(), me.id);
   return (
     <Shell>
