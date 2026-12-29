@@ -21,15 +21,17 @@ export default async function ChatPage({ params }: { params: Promise<{ id: strin
   const intro = toStaff && initial.messages.length === 0 ? introduction({ ...me, studies: studies(me) }, chat.title) : "";
   return (
     <Shell>
-      <Link href={`/${me.role}/messages`}>All messages</Link>
+      {chat.watching ? <Link href="/teacher/dashboard">My classes</Link> : <Link href={`/${me.role}/messages`}>All messages</Link>}
       <div className="titlebar">
         <div>
           <h1>{chat.title}</h1>
           <p>{chat.subtitle}</p>
         </div>
       </div>
+      {chat.watching ? <p className="notice chat-notice">You&apos;re viewing this group&apos;s chat. The students know their teacher can read it.</p>
+        : chat.watched && <p className="notice chat-notice">Your teacher can read this group chat.</p>}
       <Chat key={chat.id} id={chat.id} side={me.role} me={me.id} initial={initial} intro={intro}
-        kind={chat.kind} leads={chat.leads} />
+        kind={chat.kind} leads={chat.leads} readOnly={chat.watching} />
     </Shell>
   );
 }

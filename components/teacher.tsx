@@ -97,11 +97,14 @@ export async function TeacherClass({ me, id }: { me: Student; id: number }) {
                   <p>{cls.roster.filter((s) => s.group_id === g.id).map((s) => s.name).join(", ") || "Nobody yet"}</p>
                   <p className="note">{g.members} of {g.max_members} places taken · {count(g.messages, "message")}</p>
                 </div>
+                <div className="row">
+                <ButtonForm action={openChatAction} hidden={{ kind: "group", id: g.id }}>View chat</ButtonForm>
                 <ButtonForm action={manageClassAction} className="button quiet danger"
                   hidden={{ change: "delete-group", class_id: cls.id, group_id: g.id }}
                   confirm={`Delete ${g.name} and its chat (${count(g.messages, "message")})? This can't be undone. Its members stay in the class.`}>
                   Delete group
                 </ButtonForm>
+                </div>
               </li>
             ))}
           </ul>

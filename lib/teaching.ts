@@ -80,7 +80,6 @@ export async function getTaught(db: Db, teacherId: number, classId: number) {
        where r.class_id = $1 order by s.name, s.id`,
       [classId],
     ),
-    // Teachers see how big a group's chat is, but not what it says.
     db.query<TaughtGroup>(
       `select g.id, g.name, g.max_members, (select count(*)::int from group_members where group_id = g.id) as members,
          (select count(*)::int from messages m join conversations v on v.id = m.conversation_id

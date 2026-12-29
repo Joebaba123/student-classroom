@@ -1,7 +1,9 @@
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { createGroup, getClass, joinClass, joinGroup, listClasses } from "../lib/classes";
 import type { Db } from "../lib/db";
-import { listConversations, openClassChat, openDirectChat, openGroupChat, readMessages, sendMessage } from "../lib/messages";
+import {
+  deleteMessage, getConversation, listConversations, openClassChat, openDirectChat, openGroupChat, pickSomeone, react, readMessages, sendMessage, unreadSummary,
+} from "../lib/messages";
 import { allowBack, changeCode, createClass, createClassGroup, deleteClassChat, deleteGroup, getTaught, listTaught, removeStudent, setGroup } from "../lib/teaching";
 import { register, signIn, testDb } from "./helpers";
 
@@ -89,10 +91,41 @@ test("teacher and student can message each other and share the class chat", asyn
   expect((await listConversations(db, teacher)).find((c) => c.id === chat)).toMatchObject({ unread: 1 });
 });
 
-test("group chats stay private to the group", async () => {
+test("a teacher reads their class's group chats without joining in, and nobody else's", async () => {
   await joinClass(db, ana, code);
-  const chat = await openGroupChat(db, ana, await createGroup(db, ana, classId, "Fake Group"));
-  await expect(readMessages(db, teacher, chat)).rejects.toThrow("not a member");
+  const group = await createGroup(db, ana, classId, "Fake Group");
+  const chat = await openGroupChat(db, ana, group);
+  await sendMessage(db, ana, chat, "Group plan");
+  expect(await openGroupChat(db, teacher, group)).toBe(chat);
+  expect(await getConversation(db, teacher, chat)).toMatchObject({ watching: true, leads: false });
+  expect(await getConversation(db, ana, chat)).toMatchObject({ watching: false, watched: true, leads: true });
+  expect((await readMessages(db, teacher, chat)).map((m) => m.body)).toEqual(["Group plan"]);
+  const { id } = (await readMessages(db, ana, chat))[0];
+  for (const no of [() => sendMessage(db, teacher, chat, "hi"), () => react(db, teacher, chat, id, "👍"), () => deleteMessage(db, teacher, chat, id), () => pickSomeone(db, teacher, chat)])
+    await expect(no()).rejects.toThrow("not write in it");
+  // It isn't one of the teacher's own chats, so it doesn't notify them.
+  await sendMessage(db, ana, chat, "More");
+  expect((await unreadSummary(db, teacher)).unread).toBe(0);
+  expect((await listConversations(db, teacher)).map((c) => c.id)).not.toContain(chat);
+  await expect(openGroupChat(db, rival, group)).rejects.toThrow("not a member");
+  await expect(readMessages(db, rival, chat)).rejects.toThrow("not a member");
+});
+
+test("the number of waiting messages counts up, names the newest, and clears on reading", async () => {
+  await joinClass(db, ana, code);
+  const chat = await openDirectChat(db, ana, teacher);
+  expect(await unreadSummary(db, teacher)).toEqual({ unread: 0, latest: null });
+  await sendMessage(db, ana, chat, "one");
+  await sendMessage(db, ana, chat, "two");
+  const now = await unreadSummary(db, teacher);
+  expect(now).toMatchObject({ unread: 2, latest: { id: chat, kind: "direct" } });
+  expect(now.latest!.sender).toBe(now.latest!.title);
+  expect((await unreadSummary(db, ana)).unread).toBe(0);
+  expect((await unreadSummary(db, teacher, chat)).unread).toBe(0);
+  await readMessages(db, teacher, chat);
+  expect((await unreadSummary(db, teacher)).unread).toBe(0);
+  await sendMessage(db, teacher, chat, "reply");
+  expect((await unreadSummary(db, ana)).unread).toBe(1);
 });
 
 test("a teacher makes groups and moves students between them", async () => {
