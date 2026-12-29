@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { adminAt, fillStudent, getId, makeCode, newPage, shown, signUp, section } from "./people";
+import { adminAt, fillStudent, getId, makeCode, newPage, shown, signUp, section, signOut } from "./people";
 
 test("a new school: admin adds it, principal invites a teacher, a student finds it", async ({ page: admin, browser }, info) => {
   const name = `Fake Narra School ${info.project.name}`;
@@ -85,7 +85,7 @@ test("the super admin sees who is online, what happens, and what breaks", async 
   // These arrive on their own: the page refreshes itself.
   await section(admin, "Problems");
   await expect(problem).toContainText(`Last person: ${name}`, { timeout: 15_000 });
-  await student.getByRole("button", { name: "Sign out" }).click();
+  await signOut(student);
   await section(admin, "People");
   await expect(row).toContainText("Offline", { timeout: 15_000 });
   await section(admin, "Problems");

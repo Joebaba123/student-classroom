@@ -5,10 +5,12 @@ import { studies } from "@/lib/levels";
 import { ENTRANCES } from "@/lib/roles";
 import { getDb } from "@/lib/db";
 import { unreadSummary } from "@/lib/messages";
+import type { Section } from "@/lib/sections";
 import { requireStudent } from "@/lib/session";
 import { Presence } from "./live";
 import { NavLink } from "./nav";
 import { MessagesLink } from "./notifications";
+import { Menu } from "./sections";
 
 /** The site's crest: a shield with an open book. */
 export function Crest() {
@@ -36,12 +38,19 @@ export function Site({ children }: { children: ReactNode }) {
   );
 }
 
-/** The frame around signed-in pages. `wide` uses the whole width, for the messenger. */
-export async function Shell({ children, wide }: { children: ReactNode; wide?: boolean }) {
+/** The frame around signed-in pages. `sections` go in the phone menu. `wide` uses the whole width, for the messenger. */
+export async function Shell({ children, wide, sections }: { children: ReactNode; wide?: boolean; sections?: Section[] }) {
   const me = await requireStudent();
   // The super admin's page must open even when the messages are what is broken.
   const unread = me.role === "admin" ? undefined : await unreadSummary(await getDb(), me.id);
   const about = studies(me);
+  const who = (
+    <>
+      <p><strong>{me.name}</strong></p>
+      <p>{about || ENTRANCES[me.role].noun}</p>
+      <form action={signOutAction}><button>Sign out</button></form>
+    </>
+  );
   return (
     <div className="app">
       <header className="sidebar">
@@ -58,11 +67,8 @@ export async function Shell({ children, wide }: { children: ReactNode; wide?: bo
           )}
           {me.role === "student" && <NavLink href="/student/details">My details</NavLink>}
         </nav>
-        <div className="whoami">
-          <p><strong>{me.name}</strong></p>
-          <p>{about || ENTRANCES[me.role].noun}</p>
-          <form action={signOutAction}><button>Sign out</button></form>
-        </div>
+        <div className="whoami">{who}</div>
+        <Menu side={me.role} items={sections}><div className="menu-who">{who}</div></Menu>
       </header>
       <main className={wide ? "page wide" : "page"}>{children}</main>
       <Presence side={me.role} />

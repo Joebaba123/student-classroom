@@ -19,8 +19,13 @@ export default async function ClassPage({ params }: { params: Promise<{ id: stri
   const cls = await getClass(await getDb(), me.id, id);
   if (!cls) notFound();
   const mine = cls.groups.find((g) => g.members.some((m) => m.id === me.id));
+  const sections = [
+    { id: "groups", label: "Groups" },
+    ...(mine ? [] : [{ id: "new-group", label: "New group" }]),
+    { id: "classmates", label: "Classmates" },
+  ];
   return (
-    <Shell>
+    <Shell sections={sections}>
       <div className="titlebar">
         <div>
           <h1>{cls.name}</h1>
@@ -33,11 +38,7 @@ export default async function ClassPage({ params }: { params: Promise<{ id: stri
           <ButtonForm action={openChatAction} hidden={{ kind: "class", id: cls.id }} className="button">Open class chat</ButtonForm>
         </div>
       </div>
-      <Sections items={[
-        { id: "groups", label: "Groups" },
-        ...(mine ? [] : [{ id: "new-group", label: "New group" }]),
-        { id: "classmates", label: "Classmates" },
-      ]}>
+      <Sections items={sections}>
         <section>
           <Part of="groups">
           <h2>Groups</h2>
